@@ -107,28 +107,211 @@ function currentGradeOf(a) {
   return Math.min(3, a.grade + (sy - a.gradeBaseYear));
 }
 const GRADE_TAB_KEY = "bb_grade_tab";
-function loadGradeTab() {
-  try { const v = localStorage.getItem(GRADE_TAB_KEY); return v === "1" || v === "2" || v === "3" ? +v : "all"; } catch { return "all"; }
+function loadGradeTab(allowAvg) {
+  try {
+    const v = localStorage.getItem(GRADE_TAB_KEY);
+    if (v === "1" || v === "2" || v === "3") return +v;
+    if (v === "avg" && allowAvg) return "avg";
+  } catch {}
+  return "all";
 }
-function filterByGrade(list, tab) { return tab === "all" ? list : list.filter(a => currentGradeOf(a) === tab); }
-function GradeTabs({ roster, value, onChange, dark }) {
-  const tabs = [["all", "全員"], [1, "1年"], [2, "2年"], [3, "3年"]];
+function filterByGrade(list, tab) { return tab === "all" || tab === "avg" ? list : list.filter(a => currentGradeOf(a) === tab); }
+function GradeTabs({ roster, value, onChange, dark, withAvg }) {
+  const tabs = [["all", "全員"], [1, "1年"], [2, "2年"], [3, "3年"], ...(withAvg ? [["avg", "📊 平均"]] : [])];
   return (
     <div style={{display:"flex",gap:6,marginBottom:12}}>
       {tabs.map(([v, lbl]) => {
         const on = value === v;
-        const n = filterByGrade(roster, v).length;
+        const n = v === "avg" ? null : filterByGrade(roster, v).length;
         return (
           <button key={v} onClick={() => { onChange(v); try { localStorage.setItem(GRADE_TAB_KEY, String(v)); } catch {} }}
             style={{flex:1,padding:"8px 4px",borderRadius:10,cursor:"pointer",fontWeight:800,fontSize:13,fontFamily:"'Noto Sans JP',sans-serif",
               border: on ? "2px solid #f0c040" : dark ? "1px solid rgba(255,255,255,.2)" : "1px solid #d8cdb8",
               background: on ? (dark ? "rgba(240,192,64,.2)" : "#1c3a1c") : (dark ? "rgba(255,255,255,.06)" : "#fff"),
               color: on ? (dark ? "#f0c040" : "#fff") : (dark ? "rgba(255,255,255,.7)" : "#1c3a1c")}}>
-            {lbl}<span style={{fontSize:10,fontWeight:700,opacity:.7,marginLeft:3}}>{n}</span>
+            {lbl}{n != null && <span style={{fontSize:10,fontWeight:700,opacity:.7,marginLeft:3}}>{n}</span>}
           </button>
         );
       })}
     </div>
+  );
+}
+
+// --- 学年比較（平均）タブ -------------------------------------------
+const CMP_GRADES = [1, 2, 3];
+const CMP_COLORS = { 1: "#2e86de", 2: "#e67e22", 3: "#8e44ad", all: "#1c3a1c" };
+const avgOf = arr => { const v = arr.filter(x => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const numOrNull = v => { const n = parseFloat(v); return isNaN(n) || n <= 0 ? null : n; };
+function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+function CompareTable({ title, note, rows, groups }) {
+  return (
+    <div className="card">
+      <div className="stitle" style={{marginBottom:note?4:12}}>{title}</div>
+      {note && <div style={{fontSize:10,color:"#8b7355",marginBottom:10,lineHeight:1.5}}>{note}</div>}
+      <div style={{overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+          <thead>
+            <tr>
+              <th style={{textAlign:"left",padding:"6px 4px",color:"#8b7355",fontSize:10,fontWeight:700,borderBottom:"2px solid #e8e0d0"}}>項目</th>
+              {groups.map(g => (
+                <th key={g.key} style={{textAlign:"right",padding:"6px 4px",fontSize:11,fontWeight:800,color:CMP_COLORS[g.key],borderBottom:"2px solid #e8e0d0",whiteSpace:"nowrap"}}>
+                  {g.label}<div style={{fontSize:9,fontWeight:700,color:"#aaa"}}>{g.n}人</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => {
+              const vals = groups.filter(g => g.key !== "all").map(g => r.get(g)).filter(v => v != null);
+              const max = vals.length ? Math.max(...vals) : null, min = vals.length ? Math.min(...vals) : null;
+              return (
+                <tr key={r.label}>
+                  <td style={{padding:"7px 4px",fontWeight:700,color:"#1c3a1c",borderBottom:"1px solid #f0ebe0",whiteSpace:"nowrap"}}>
+                    {r.label}{r.unit && <span style={{fontSize:9,color:"#aaa",marginLeft:2}}>{r.unit}</span>}
+                  </td>
+                  {groups.map(g => {
+                    const v = r.get(g);
+                    const best = g.key !== "all" && v != null && vals.length > 1 && max !== min && ((r.better === "high" && v === max) || (r.better === "low" && v === min));
+                    return (
+                      <td key={g.key} style={{padding:"7px 4px",textAlign:"right",borderBottom:"1px solid #f0ebe0",fontFamily:"Anton,sans-serif",fontSize:14,
+                        color: v == null ? "#ccc" : g.key === "all" ? "#666" : "#1c3a1c", background: best ? "#eaf6ea" : "transparent"}}>
+                        {v == null ? "--" : v.toFixed(r.digits ?? 1)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function TrendChart({ title, series, dates, unit }) {
+  const pts = series.flatMap(s => s.values.filter(v => v != null));
+  if (dates.length < 2 || pts.length < 2) return null;
+  const W = 320, H = 170, L = 34, R = 8, T = 10, B = 24;
+  let min = Math.min(...pts), max = Math.max(...pts);
+  const pad = (max - min) * 0.1 || 1; min -= pad; max += pad;
+  const x = i => L + (i / (dates.length - 1)) * (W - L - R);
+  const y = v => T + (1 - (v - min) / (max - min)) * (H - T - B);
+  const ticks = [min + pad, (min + max) / 2, max - pad];
+  return (
+    <div className="card">
+      <div className="stitle">{title}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto",display:"block"}}>
+        {ticks.map((t, i) => (
+          <g key={i}>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#f0ebe0" />
+            <text x={L - 4} y={y(t) + 3} fontSize="8" textAnchor="end" fill="#aaa">{t.toFixed(1)}</text>
+          </g>
+        ))}
+        {dates.map((d, i) => (i === 0 || i === dates.length - 1 || i % 3 === 0) && (
+          <text key={d} x={x(i)} y={H - 8} fontSize="8" textAnchor="middle" fill="#aaa">{d.slice(2, 7).replace("-", "/")}</text>
+        ))}
+        {series.map(s => {
+          const p = s.values.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
+          return (
+            <g key={s.key}>
+              <path d={p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ")} fill="none" stroke={CMP_COLORS[s.key]} strokeWidth="2" />
+              {p.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r="2.5" fill={CMP_COLORS[s.key]} />)}
+            </g>
+          );
+        })}
+      </svg>
+      <div style={{display:"flex",gap:12,justifyContent:"center",fontSize:11,fontWeight:700,marginTop:4}}>
+        {series.map(s => <span key={s.key} style={{color:CMP_COLORS[s.key]}}>● {s.label}</span>)}
+        <span style={{color:"#aaa"}}>（{unit}）</span>
+      </div>
+    </div>
+  );
+}
+
+function GradeCompare({ roster, records, loading }) {
+  const [period, setPeriod] = useState(30);
+  const members = g => g === "all" ? roster.filter(a => CMP_GRADES.includes(currentGradeOf(a))) : roster.filter(a => currentGradeOf(a) === g);
+  const groups = [...CMP_GRADES.map(g => ({ key: g, label: g + "年", list: members(g) })), { key: "all", label: "全体", list: members("all") }]
+    .map(g => ({ ...g, n: g.list.length }));
+
+  // ── コンディション（期間内の各選手の平均 → 学年で平均）
+  const today = new Date();
+  const from = period === "all" ? "0000-00-00" : ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() - period + 1));
+  const inPeriod = records.filter(r => r.record_date >= from && r.record_date <= ymd(today) && (r.saved ?? r.data?.saved));
+  const lastDate = records.reduce((m, r) => (r.record_date > m ? r.record_date : m), "");
+  const perAthlete = {};
+  inPeriod.forEach(r => {
+    const rec = rowToRecord(r);
+    const p = (perAthlete[r.athlete_id] = perAthlete[r.athlete_id] || { days: 0, w: [], s: [], f: [], st: [], k: [], sick: 0 });
+    p.days++;
+    p.w.push(numOrNull(rec.weight)); p.s.push(numOrNull(rec.sleep));
+    const fat = rec.fatigue;
+    if (fat === 5) p.sick++; else if (fat != null) p.f.push(fat);
+    if (rec.stamina != null) p.st.push(rec.stamina);
+    p.k.push(numOrNull(r.kcal_total) ?? numOrNull(calcKcal(rec)));
+  });
+  const gAvg = (g, fn) => avgOf(g.list.map(a => perAthlete[a.id]).filter(Boolean).map(fn));
+  const daysInPeriod = period === "all" ? null : period;
+  const condRows = [
+    { label: "記録率", unit: "%", digits: 0, better: "high", get: g => daysInPeriod && g.n ? 100 * g.list.reduce((t, a) => t + (perAthlete[a.id]?.days || 0), 0) / (g.n * daysInPeriod) : null },
+    { label: "記録した人", unit: "人", digits: 0, get: g => g.list.filter(a => perAthlete[a.id]).length },
+    { label: "体重", unit: "kg", get: g => gAvg(g, p => avgOf(p.w)) },
+    { label: "睡眠", unit: "時間", better: "high", get: g => gAvg(g, p => avgOf(p.s)) },
+    { label: "疲労度", unit: "0〜4", better: "low", get: g => gAvg(g, p => avgOf(p.f)) },
+    { label: "体力ゲージ", unit: "%", digits: 0, better: "high", get: g => gAvg(g, p => avgOf(p.st)) },
+    { label: "摂取カロリー", unit: "kcal", digits: 0, better: "high", get: g => gAvg(g, p => avgOf(p.k)) },
+    { label: "発熱・咳の日", unit: "%", digits: 1, better: "low", get: g => gAvg(g, p => 100 * p.sick / p.days) },
+  ];
+
+  // ── InBody（各選手の最新測定 → 学年で平均）
+  const latestIb = a => { const ms = INBODY_DATA.athletes[a.name]?.measurements?.filter(m => m["体重(kg)"] != null) || []; return ms[ms.length - 1] || null; };
+  const ibAvg = (g, key) => avgOf(g.list.map(latestIb).filter(Boolean).map(m => m[key]));
+  const ibGroups = groups.map(g => ({ ...g, n: g.list.filter(latestIb).length }));
+  const ibRows = [
+    { label: "身長", unit: "cm", get: g => { const v = ibAvg(g, "身長(m)"); return v == null ? null : v * 100; } },
+    { label: "体重", unit: "kg", get: g => ibAvg(g, "体重(kg)") },
+    { label: "除脂肪量", unit: "kg", better: "high", get: g => ibAvg(g, "除脂肪量(kg)") },
+    { label: "筋肉量", unit: "kg", better: "high", get: g => ibAvg(g, "筋肉量(kg)") },
+    { label: "体脂肪率", unit: "%", better: "low", get: g => ibAvg(g, "体脂肪率(%)") },
+    { label: "FFMI", unit: "", better: "high", digits: 2, get: g => ibAvg(g, "除脂肪指数(FFMI)") },
+  ];
+  const lastIbDate = INBODY_DATA.dates[INBODY_DATA.dates.length - 1];
+
+  // ── InBody推移（測定日ごとに、その日に測った選手の平均）
+  const trend = key => CMP_GRADES.map(g => ({
+    key: g, label: g + "年",
+    values: INBODY_DATA.dates.map(d => avgOf(members(g).map(a => INBODY_DATA.athletes[a.name]?.measurements?.find(m => m.date === d)?.[key]))),
+  }));
+
+  const periods = [[7, "7日"], [30, "30日"], [90, "90日"], ["all", "全期間"]];
+  return (
+    <>
+      <div className="card">
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+          <div className="stitle" style={{margin:0}}>🩺 コンディション平均</div>
+          <div style={{display:"flex",gap:4}}>
+            {periods.map(([v, lbl]) => (
+              <button key={v} onClick={() => setPeriod(v)}
+                style={{fontSize:11,fontWeight:700,padding:"4px 9px",borderRadius:14,cursor:"pointer",border:"1px solid #1c3a1c",
+                  background: period === v ? "#1c3a1c" : "#fff", color: period === v ? "#fff" : "#1c3a1c"}}>{lbl}</button>
+            ))}
+          </div>
+        </div>
+        <div style={{fontSize:10,color:"#8b7355",lineHeight:1.5}}>
+          {loading ? "読み込み中…" : inPeriod.length === 0
+            ? `この期間の記録はありません（最後の記録：${lastDate ? lastDate.replace(/-/g, "/") : "なし"}）`
+            : `各選手の期間平均を出してから、学年で平均しています。${period === "all" ? "" : `記録率＝記録した日数÷（人数×${period}日）。`}`}
+        </div>
+      </div>
+      {!loading && inPeriod.length > 0 && <CompareTable title="📋 コンディション（学年別）" rows={condRows} groups={groups} />}
+      <CompareTable title="💪 InBody（学年別・各選手の最新値）" note={`最新の測定日：${lastIbDate ? lastIbDate.replace(/-/g, "/") : "--"}。人数はInBodyの記録がある選手の数です。`} rows={ibRows} groups={ibGroups} />
+      <TrendChart title="📈 平均体重の推移（InBody）" unit="kg" dates={INBODY_DATA.dates} series={trend("体重(kg)")} />
+      <TrendChart title="📈 平均除脂肪量の推移（InBody）" unit="kg" dates={INBODY_DATA.dates} series={trend("除脂肪量(kg)")} />
+      <TrendChart title="📈 平均体脂肪率の推移（InBody）" unit="%" dates={INBODY_DATA.dates} series={trend("体脂肪率(%)")} />
+      <div style={{fontSize:10,color:"#8b7355",textAlign:"center",marginTop:-4,marginBottom:12}}>緑の背景＝3学年の中で一番良い値</div>
+    </>
   );
 }
 
@@ -2432,7 +2615,7 @@ function PlayerSelect({ onSelect, onBack }) {
 function CoachView({ onBack, onDetail }) {
   const today = todayKey();
   const [rosterAll, setRoster] = useState(getRoster);
-  const [gradeTab, setGradeTab] = useState(loadGradeTab);
+  const [gradeTab, setGradeTab] = useState(() => loadGradeTab(true));
   const roster = filterByGrade(rosterAll, gradeTab);
   const [allRecords, setAllRecords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -2542,12 +2725,12 @@ function CoachView({ onBack, onDetail }) {
       </div>
 
       <div style={{padding:"12px 14px 0",maxWidth:520,margin:"0 auto"}}>
-        <GradeTabs roster={rosterAll} value={gradeTab} onChange={setGradeTab} />
+        <GradeTabs roster={rosterAll} value={gradeTab} onChange={setGradeTab} withAvg />
       </div>
 
       <div style={{padding:"14px 14px 80px",maxWidth:520,margin:"0 auto"}}>
 
-        {<>
+        {gradeTab === "avg" ? <GradeCompare roster={rosterAll} records={allRecords} loading={loading} /> : <>
           {/* 記録状況 */}
           <div className="card navy">
             <div className="stitle">📊 本日の記録状況（{new Date().getMonth()+1}/{new Date().getDate()}）</div>
