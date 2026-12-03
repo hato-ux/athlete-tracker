@@ -97,6 +97,41 @@ async function loadLiveInbody() {
   } catch (e) { console.warn("InBody live fetch failed", e); return false; }
 }
 
+// --- 学年タブ ----------------------------------------------------
+// 現在の学年（登録時の学年＋経過年度、4月1日に繰り上がり、上限3年）
+function currentGradeOf(a) {
+  if (!a?.grade) return null;
+  if (!a.gradeBaseYear) return a.grade;
+  const now = new Date();
+  const sy = now.getFullYear() + (now.getMonth() >= 3 ? 0 : -1);
+  return Math.min(3, a.grade + (sy - a.gradeBaseYear));
+}
+const GRADE_TAB_KEY = "bb_grade_tab";
+function loadGradeTab() {
+  try { const v = localStorage.getItem(GRADE_TAB_KEY); return v === "1" || v === "2" || v === "3" ? +v : "all"; } catch { return "all"; }
+}
+function filterByGrade(list, tab) { return tab === "all" ? list : list.filter(a => currentGradeOf(a) === tab); }
+function GradeTabs({ roster, value, onChange, dark }) {
+  const tabs = [["all", "全員"], [1, "1年"], [2, "2年"], [3, "3年"]];
+  return (
+    <div style={{display:"flex",gap:6,marginBottom:12}}>
+      {tabs.map(([v, lbl]) => {
+        const on = value === v;
+        const n = filterByGrade(roster, v).length;
+        return (
+          <button key={v} onClick={() => { onChange(v); try { localStorage.setItem(GRADE_TAB_KEY, String(v)); } catch {} }}
+            style={{flex:1,padding:"8px 4px",borderRadius:10,cursor:"pointer",fontWeight:800,fontSize:13,fontFamily:"'Noto Sans JP',sans-serif",
+              border: on ? "2px solid #f0c040" : dark ? "1px solid rgba(255,255,255,.2)" : "1px solid #d8cdb8",
+              background: on ? (dark ? "rgba(240,192,64,.2)" : "#1c3a1c") : (dark ? "rgba(255,255,255,.06)" : "#fff"),
+              color: on ? (dark ? "#f0c040" : "#fff") : (dark ? "rgba(255,255,255,.7)" : "#1c3a1c")}}>
+            {lbl}<span style={{fontSize:10,fontWeight:700,opacity:.7,marginLeft:3}}>{n}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // --- athlete roster (Supabase + localStorage fallback) ----------
 function getRoster() {
   try { return JSON.parse(localStorage.getItem("bb_roster") || "[]"); }
@@ -2126,7 +2161,9 @@ function TopScreen({ onPlayer, onCoach }) {
 // ════════════════════════════════════════════════════════════════
 function PlayerSelect({ onSelect, onBack }) {
   const today = todayKey();
-  const [roster, setRoster] = useState(getRoster);
+  const [rosterAll, setRoster] = useState(getRoster);
+  const [gradeTab, setGradeTab] = useState(loadGradeTab);
+  const roster = filterByGrade(rosterAll, gradeTab);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name:"", position:"投手", height:"", goal:"bulk", grade:2 });
   const [err, setErr] = useState("");
@@ -2143,7 +2180,7 @@ function PlayerSelect({ onSelect, onBack }) {
 
   const register = () => {
     if (!form.name.trim()) { setErr("名前を入力してください"); return; }
-    if (roster.find(a => a.name === form.name.trim())) { setErr("同じ名前の選手がすでに登録されています"); return; }
+    if (rosterAll.find(a => a.name === form.name.trim())) { setErr("同じ名前の選手がすでに登録されています"); return; }
     // 入学年度を逆算して保存（4月基準）
     const now = new Date();
     const gradeNow = form.grade;
@@ -2156,7 +2193,7 @@ function PlayerSelect({ onSelect, onBack }) {
       const lastH = inbody.measurements.filter(m=>m['身長(m)']!=null).slice(-1)[0];
       if (lastH) newAthlete.height = String(Math.round(lastH['身長(m)']*100));
     }
-    const next = [...roster, newAthlete];
+    const next = [...rosterAll, newAthlete];
     saveRoster(next);
     setRoster(next);
     syncRosterToSupabase(newAthlete);
@@ -2180,7 +2217,6 @@ function PlayerSelect({ onSelect, onBack }) {
           const gradeBaseYear = s.grade_base_year ?? loc?.gradeBaseYear ?? null;
           return { ...s, grade, gradeBaseYear };
         });
-        local.forEach(a => { if (!merged.find(s => s.id === a.id)) merged.push(a); });
         saveRoster(merged);
         setRoster(merged);
       }
@@ -2246,6 +2282,7 @@ function PlayerSelect({ onSelect, onBack }) {
       </div>
 
       <div style={{padding:"16px 16px 100px",maxWidth:480,margin:"0 auto"}}>
+        {rosterAll.length > 0 && <GradeTabs roster={rosterAll} value={gradeTab} onChange={setGradeTab} dark />}
         {roster.length === 0 && !showForm && (
           <div style={{textAlign:"center",padding:"40px 20px",color:"rgba(255,255,255,.4)",fontSize:14}}>
             <div style={{fontSize:48,marginBottom:12}}>👤</div>
@@ -2317,7 +2354,7 @@ function PlayerSelect({ onSelect, onBack }) {
               <input className="ti" placeholder="例: 田中 颯太" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} style={{fontSize:16}} />
               {/* InBodyデータから候補を表示 */}
               {form.name.length >= 1 && (() => {
-                const suggestions = Object.keys(INBODY_DATA.athletes).filter(n => n.includes(form.name) && !roster.find(a=>a.name===n));
+                const suggestions = Object.keys(INBODY_DATA.athletes).filter(n => n.includes(form.name) && !rosterAll.find(a=>a.name===n));
                 if (suggestions.length === 0) return null;
                 return (
                   <div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:6}}>
@@ -2394,7 +2431,9 @@ function PlayerSelect({ onSelect, onBack }) {
 // ════════════════════════════════════════════════════════════════
 function CoachView({ onBack, onDetail }) {
   const today = todayKey();
-  const [roster, setRoster] = useState(getRoster);
+  const [rosterAll, setRoster] = useState(getRoster);
+  const [gradeTab, setGradeTab] = useState(loadGradeTab);
+  const roster = filterByGrade(rosterAll, gradeTab);
   const [allRecords, setAllRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deleteMode, setDeleteMode] = useState(false);
@@ -2416,7 +2455,6 @@ function CoachView({ onBack, onDetail }) {
           const gradeBaseYear = s.grade_base_year ?? loc?.gradeBaseYear ?? null;
           return { ...s, grade, gradeBaseYear };
         });
-        local.forEach(a => { if (!merged.find(s => s.id === a.id)) merged.push(a); });
         saveRoster(merged);
         setRoster(merged);
       }
@@ -2438,7 +2476,7 @@ function CoachView({ onBack, onDetail }) {
 
   const deleteAthlete = async (athleteId) => {
     // ローカルから削除
-    const next = roster.filter(a => a.id !== athleteId);
+    const next = rosterAll.filter(a => a.id !== athleteId);
     saveRoster(next);
     setRoster(next);
     // Supabaseから削除
@@ -2503,10 +2541,8 @@ function CoachView({ onBack, onDetail }) {
         </div>
       </div>
 
-      <div className="ctabbr">
-        {[["team","🏟 チーム全体"]].map(([id,lbl])=>(
-          <button key={id} className={`ctabbtn on`}>{lbl}</button>
-        ))}
+      <div style={{padding:"12px 14px 0",maxWidth:520,margin:"0 auto"}}>
+        <GradeTabs roster={rosterAll} value={gradeTab} onChange={setGradeTab} />
       </div>
 
       <div style={{padding:"14px 14px 80px",maxWidth:520,margin:"0 auto"}}>
