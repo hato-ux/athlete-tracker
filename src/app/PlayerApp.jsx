@@ -99,7 +99,7 @@ function PlayerHome({ athlete, rows, settings, phys }) {
         </div>
       )}
 
-      {t && <AdviceCard rec={t} meals={t.meals} snacks={t.snacks} plan={plan} settings={settings} />}
+      {t && <AdviceCard rec={t} meals={t.meals} snacks={t.snacks} plan={plan} settings={settings} avg7={kcal7} />}
 
       <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
 

@@ -117,11 +117,13 @@ export const isSaved = rec => !!rec?.saved;
 
 // ---------- チーム設定 ----------
 export const DEFAULT_SETTINGS = {
-  kcal: { bulk: 4800, maintain: 4400, cut: 4000 }, // 旧アプリのチーム固定値
+  kcal: { bulk: 4500, maintain: 4500, cut: 4500 }, // チームの1日の目標カロリー（全員4500で統一）
   sleepTarget: 8,
   eatTarget: 6,
   gainPerWeek: { min: 0.25, max: 0.5 },
   reminders: ["20:30", "22:00"], // 未提出の選手に通知する時刻（日本時間）
+  cutFat: 14, // 体脂肪率がこれ以上の選手は「脂肪を落とす」基準
+  cutSpare: 97, // 身長−体重がこれ以上の選手は、体脂肪率が高くても通常
 };
 export const mergeSettings = s => ({
   ...DEFAULT_SETTINGS, ...(s || {}),

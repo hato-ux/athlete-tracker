@@ -327,6 +327,16 @@ function Settings({ settings, setSettings, roster, reload }) {
           <span>〜</span>
           <input className="input" inputMode="decimal" value={s.gainPerWeek.max} onChange={e => setS({ ...s, gainPerWeek: { ...s.gainPerWeek, max: n(e.target.value, 0.5) } })} /><span className="small muted">kg</span>
         </div>
+        <div className="field" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <label style={{ margin: 0, width: 140 }}>脂肪を落とす選手</label>
+          <span className="small muted">体脂肪率</span>
+          <input className="input" inputMode="decimal" value={s.cutFat ?? 14} onChange={e => setS({ ...s, cutFat: n(e.target.value, 14) })} /><span className="small muted">%以上は中身の改善（脂質25%以下）</span>
+        </div>
+        <div className="field" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <label style={{ margin: 0, width: 140 }}>例外（通常にする）</label>
+          <span className="small muted">身長−体重が</span>
+          <input className="input" inputMode="numeric" value={s.cutSpare ?? 97} onChange={e => setS({ ...s, cutSpare: n(e.target.value, 97) })} /><span className="small muted">以上</span>
+        </div>
         <div className="field">
           <label>未提出の選手に通知する時刻（日本時間）</label>
           <div className="chips">

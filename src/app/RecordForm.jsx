@@ -56,6 +56,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
     }
     return n;
   });
+  const avg7 = (() => { const v = rows.filter(r => r.saved && r.record_date < date && r.record_date >= addDays(date, -7)).map(r => recKcal(toRecord(r))).filter(k => k > 0); return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null; })();
   const plan = bodyPlan(athlete, phys, settings, pos(rec.weight) ?? pos(lastRec?.weight));
   const target = plan.kcal || kcalTarget(athlete, settings);
   const kcal = recKcal(resolve(rec));
@@ -156,7 +157,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         <MealScore meals={resolve(rec).meals} snacks={resolve(rec).snacks} kcalTarget={target} bw={plan.bw} goal={athlete.goal || "bulk"} plan={plan} />
       </div>
 
-      <AdviceCard rec={rec} meals={resolve(rec).meals} snacks={resolve(rec).snacks} plan={plan} settings={settings} title={`${date === today ? "今日" : mdw(date)}のアドバイス`} />
+      <AdviceCard rec={rec} meals={resolve(rec).meals} snacks={resolve(rec).snacks} plan={plan} settings={settings} avg7={avg7} title={`${date === today ? "今日" : mdw(date)}のアドバイス`} />
 
       <div className="sec">
         <div className="sec-h"><span className="t">⑦ 練習時間・メモ</span></div>
