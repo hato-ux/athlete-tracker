@@ -236,3 +236,9 @@ table.t td.best { background: #e7f4e7; }
 .adv-alert { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #fdecea; border: 2px solid #d63a2f; color: #8e1f17; font-weight: 800; font-size: 13.5px; line-height: 1.6; }
 .adv-family { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fff7e6; border: 1px solid #f0d9a0; }
 .adv-improve { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f1f7ee; border: 1px solid #c9dfc0; }
+.cd{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.cd-i{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.cd-l{font-size:12px;font-weight:700;color:var(--muted,#666)}
+.cd-n{font-size:14px;font-weight:700}.cd-n b{font-size:30px;font-weight:900;margin:0 3px;font-variant-numeric:tabular-nums;color:var(--green,#0a5)}
+.cd-dark .cd-i{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
+.cd-dark .cd-l{color:rgba(255,255,255,.7)}.cd-dark .cd-n{color:#fff}.cd-dark .cd-n b{color:#fff}

@@ -1,3 +1,4 @@
+import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { fetchAthleteRecords, fetchPhysical } from "./api.js";
 import { todayKey, addDays, mdw, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, streak, windowAvg, weeklyWeightChange, kcalTarget, FATIGUE, THROW_MAP, byDate, alertsFor, LV_COLOR } from "./model.js";
@@ -72,6 +73,7 @@ function PlayerHome({ athlete, rows, settings, phys }) {
   const cal = Array.from({ length: 28 }, (_, i) => addDays(start, i));
   return (
     <div className="page">
+      <Countdown />
       {t ? (
         <div className="card" style={{ borderLeft: "6px solid var(--green2)" }}>
           <h2>✅ 今日の記録は提出済み<span className="aside">{mdw(today)}</span></h2>

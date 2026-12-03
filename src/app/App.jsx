@@ -1,3 +1,4 @@
+import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import "./styles.css";
 import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, saveAthlete } from "./api.js";
@@ -69,6 +70,7 @@ function Top({ roster }) {
         <img src="/logo.png" alt="KANTO" style={{ width: 170, height: "auto", display: "block", margin: "0 0 10px", filter: "drop-shadow(0 6px 16px rgba(0,0,0,.6))" }} />
         <div className="brand">KANTO GAKUEN BASEBALL</div>
         <h1>コンディション<br />管理</h1>
+        <Countdown dark />
         {me && (
           <button className="choice me" onClick={() => go(`/p/${me.id}`)}>
             <b>{me.name} の記録へ</b><span>この端末で前回使った選手</span>
