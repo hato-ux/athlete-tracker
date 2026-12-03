@@ -1,7 +1,9 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import "./styles.css";
-import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete } from "./api.js";
+import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias } from "./api.js";
+import { setLearned } from "./foodText.js";
+setLearned(cachedAlias());
 import { gradeOf, mergeSettings, GOALS, POSITIONS, genId, schoolYear } from "./model.js";
 import { Header, Seg, Sheet, ToastHost, toast, Spinner } from "./ui.jsx";
 import PlayerApp from "./PlayerApp.jsx";
@@ -28,7 +30,8 @@ export default function App() {
   const [settings, setSettings] = useState(() => mergeSettings(null));
 
   const reload = useCallback(async () => {
-    const [r, s] = await Promise.all([fetchRoster(), fetchTeamSettings()]);
+    const [r, s, al] = await Promise.all([fetchRoster(), fetchTeamSettings(), fetchFoodAlias()]);
+    setLearned(al);
     setRoster(r); setSettings(mergeSettings(s)); setLoaded(true);
   }, []);
   useEffect(() => {

@@ -60,6 +60,7 @@ export function matchFood(raw) {
   const t = norm(s);
   if (!t) return null;
   let f = null;
+  if (LEARN[t]) { const L = LEARN[t].food; return { raw: raw.trim(), q, pieces: 0, food: BY_NAME[L.n] || L, cands: [], exact: true }; }
   // ご飯だけ＋量の言葉（「ご飯大盛り」「とくもりごはん」）のときだけご飯の量にする
   const riceOnly = norm(s.replace(/(特盛|とくもり|大盛|おおもり|大もり|小盛|少なめ|すくなめ|こもり|並盛|り)/g, ""));
   if (RICE_WORD.test(s) && ["ご飯", "ごはん", "白米", "ライス", "米", "めし"].map(norm).includes(riceOnly)) { const r = RICE.find(([re]) => re.test(s)); if (r) f = BY_NAME[r[1]]; }
@@ -90,6 +91,20 @@ export function matchFood(raw) {
 
 export const splitText = text => String(text || "").split(/[、,，\n\/／+＋]|\s{1,}|　/).map(s => s.trim()).filter(Boolean);
 
+// ---- 覚えた言葉（指導者が決めたもの・2人以上の選手が同じに直したもの） ----
+let LEARN = {};
+export function setLearned(rows) {
+  const L = {};
+  for (const r of rows || []) {
+    const w = norm(r.word); if (!w) continue;
+    if (r.food && BY_NAME[r.food]) L[w] = { food: BY_NAME[r.food] };
+    else if (r.kcal > 0) L[w] = { food: { n: r.label || r.word, unit: "1人前", k: r.kcal, learned: true } };
+  }
+  LEARN = L;
+  Object.keys(L).forEach(w => TERMS.add(w));
+}
+export const learnedFood = w => LEARN[norm(w)]?.food || null;
+
 // スペースなしで続けて書いたもの（例「唐揚げ2個ハンバーグご飯大盛り」）を品目ごとに分ける
 const TERMS = new Set([...Object.keys(ALIAS_N), ...DB.map(x => x.key), ...DB.filter(x => x.core.length >= 2).map(x => x.core)]);
 const QTY_AFTER = /^\s*(?:[x×*]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:個|杯|枚|本|皿|切れ|切|パック|袋|缶|貫|人前|膳|つ|玉)?|[一二三四五六七八九十]\s*(?:個|杯|枚|本|皿|切れ|パック|袋|缶|貫|人前|膳|つ|玉)|半分|はんぶん)/;
@@ -111,10 +126,11 @@ export function segment(w) {
   flush();
   return out;
 }
-function words(text) {
+function words(text, keep = {}) {
   const out = [];
   for (const w of splitText(text)) {
     if (IGNORE.has(norm(w))) continue;
+    if (keep[norm(w)] != null) { out.push(w); continue; } // 選手が選び直した・kcalを入れた語はそのまま
     const m = matchFood(w);
     if (m && m.food && m.exact) { out.push(w); continue; }
     // 見つからない語、または長い語（6文字以上）で2品以上がはっきり読めるときだけ分ける
@@ -122,7 +138,7 @@ function words(text) {
     if (norm(w).length >= (found ? 6 : 3)) {
       const seg = segment(w).filter(x => !IGNORE.has(norm(x.w)));
       const hit = seg.filter(x => !x.unknown && matchFood(x.w)?.exact);
-      if (hit.length >= 2 || (!found && hit.length >= 1)) { seg.forEach(x => out.push(x.unknown ? { w: x.w, unknown: true } : x.w)); continue; }
+      if (hit.length >= 2 || (!found && hit.length >= 1 && hit.length === seg.length)) { seg.forEach(x => out.push(x.unknown ? { w: x.w, unknown: true } : x.w)); continue; }
     }
     out.push(w);
   }
@@ -132,18 +148,23 @@ function words(text) {
 // 文章 → 品目（pick：選び直した食品、manual：自分で入れたkcal）
 const IGNORE = new Set(["水", "お水", "みず", "お茶", "おちゃ", "麦茶", "むぎちゃ", "マック", "マクド", "マクドナルド", "コンビニ", "セブン", "ファミマ", "ローソン", "吉野家", "すき家", "松屋", "と", "あと", "など"].map(norm));
 export function parseMeal(text, pick = {}, manual = {}) {
-  return words(text).map(w0 => {
+  return words(text, { ...manual, ...pick }).map(w0 => {
     const w = typeof w0 === "string" ? w0 : w0.w;
     const m = matchFood(w); if (!m) return null;
     if (typeof w0 !== "string" && w0.unknown) { m.food = null; }
     const key = norm(w);
     const chosen = pick[key] && BY_NAME[pick[key]] ? BY_NAME[pick[key]] : m.food;
+    const mk0 = parseInt(manual[key]);
+    // 読めなかった・あいまいだった語を選手が直したもの（学習に使う）。はっきり読めた語の選び直し（ご飯→大盛など）は使わない
+    const unsure = !(m.food && m.exact);
+    if (!pick[key] && mk0 > 0 && !(m.food && !m.food.learned && m.exact)) return { name: m.raw, unit: "", kcal: mk0, key, raw: m.raw, cands: m.cands, ...(unsure ? { fix: "kcal:" + mk0 } : {}) };
     if (chosen) {
       const k = Math.round(chosen.k * m.q);
-      return { name: m.pieces ? `${chosen.n.replace(/（\d+個）/, "")}（${m.pieces}個）` : m.q !== 1 ? `${chosen.n}×${m.q}` : chosen.n, unit: chosen.unit, kcal: k, key, raw: m.raw, cands: m.cands.filter(c => c !== chosen.n), base: chosen.n };
+      const fix = pick[key] && BY_NAME[pick[key]] && unsure ? pick[key] : null;
+      return { ...(fix ? { fix } : {}), name: m.pieces ? `${chosen.n.replace(/（\d+個）/, "")}（${m.pieces}個）` : m.q !== 1 ? `${chosen.n}×${m.q}` : chosen.n, unit: chosen.unit, kcal: k, key, raw: m.raw, cands: m.cands.filter(c => c !== chosen.n), base: chosen.n };
     }
     const mk = parseInt(manual[key]);
-    return { name: m.raw, unit: "", kcal: mk > 0 ? mk : 0, key, raw: m.raw, cands: m.cands, unknown: !(mk > 0) };
+    return { name: m.raw, unit: "", kcal: mk > 0 ? mk : 0, key, raw: m.raw, cands: m.cands, unknown: !(mk > 0), ...(mk > 0 ? { fix: "kcal:" + mk } : {}) };
   }).filter(Boolean);
 }
 
@@ -151,7 +172,7 @@ export function parseMeal(text, pick = {}, manual = {}) {
 export function rebuildMeal(m) {
   if (!m || typeof m.menuText !== "string" || !m.menuText.trim() || !("manual" in m || "pick" in m)) return m;
   const parsed = parseMeal(m.menuText, m.pick || {}, m.manual || {});
-  const items = parsed.map(p => ({ name: p.name, unit: p.unit, kcal: p.kcal, ...(p.base && p.base !== p.name ? { base: p.base } : {}), ...(p.unknown ? { unknown: true } : {}) }));
+  const items = parsed.map(p => ({ name: p.name, unit: p.unit, kcal: p.kcal, ...(p.base && p.base !== p.name ? { base: p.base } : {}), ...(p.unknown ? { unknown: true } : {}), ...(p.fix ? { fix: p.fix } : {}), key: p.key, w: p.raw }));
   const k = items.reduce((t, i) => t + (i.kcal || 0), 0);
   return { ...m, items, kcal: items.length ? String(k) : "", note: items.map(i => `${i.name} ${i.kcal}kcal`).join(" / ") };
 }

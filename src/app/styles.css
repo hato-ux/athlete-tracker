@@ -245,3 +245,12 @@ table.t td.best { background: #e7f4e7; }
 
 .pend-bar{position:sticky;top:0;z-index:30;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff4d6;border-bottom:2px solid #e0a800;padding:10px 14px;font-size:13.5px;font-weight:700;color:#5a4300}
 .pend-bar .btn{flex:none;background:#e0a800;color:#fff;border:0}
+.fw-item{border-top:1px solid var(--line);padding:8px 0}
+.fw-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;cursor:pointer;font-size:14px}
+.fw-h b{font-size:15px}
+.fw-go{margin-left:auto;font-size:12px;font-weight:800;color:var(--green)}
+.fw-known{border-top:1px solid var(--line);padding:8px 0;cursor:default}
+.fw-known .link{margin-left:auto}
+.fw-assign{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.fw-cands{display:flex;flex-wrap:wrap;gap:6px}
+.fw-row{display:flex;gap:8px;align-items:center}

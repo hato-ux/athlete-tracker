@@ -10,6 +10,7 @@ import LifeScoreCard, { lifeEval, GC } from "./LifeScore.jsx";
 import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
 import { bodyPlan } from "./advice.js";
+import FoodWords from "./FoodWords.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -37,16 +38,18 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
     { id: "today", icon: "📋", label: "今日" },
     { id: "list", icon: "👥", label: "選手" },
     { id: "cmp", icon: "📊", label: "学年比較" },
+    { id: "food", icon: "🍙", label: "食事の言葉" },
     { id: "set", icon: "⚙️", label: "設定" },
   ];
   return (
     <>
       <div className="app wide">
-        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", set: "設定" }[sub]} onBack={() => go("/")}
+        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", set: "設定" }[sub]} onBack={() => go("/")}
           right={<button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
+          sub === "food" ? <FoodWords roster={roster} /> :
           sub === "cmp" ? (phys ? <Compare roster={roster} rows={rows} phys={phys} settings={settings} /> : <Spinner />) :
           <Settings settings={settings} setSettings={setSettings} roster={roster} reload={reload} />}
       </div>

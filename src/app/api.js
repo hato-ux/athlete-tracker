@@ -244,3 +244,19 @@ export async function savePushSub(athleteId, sub) {
 export const deletePushSub = endpoint => sb(`push_subs?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: "DELETE" });
 export const fetchPushSubs = () => sb("push_subs?select=athlete_id,updated_at").catch(() => []);
 export const fetchPushLog = () => sb("push_log?select=day,slot,sent,failed,targets,created_at&order=created_at.desc&limit=10").catch(() => []);
+
+// ---- 食事の言葉（覚えた言い方） ----
+export const cachedAlias = () => cacheGet("kgf2_alias", []);
+export async function fetchFoodAlias() {
+  try { const rows = await sb("food_alias?select=word,food,kcal,label,source,votes,updated_at"); cacheSet("kgf2_alias", rows); return rows; }
+  catch { return cachedAlias(); }
+}
+export async function saveFoodAlias(a) {
+  await sb("food_alias?on_conflict=word", { method: "POST", body: JSON.stringify({ ...a, source: "coach", updated_at: new Date().toISOString() }), headers: { Prefer: "resolution=merge-duplicates,return=representation" } });
+}
+export async function deleteFoodAlias(word) {
+  await sb(`food_alias?word=eq.${encodeURIComponent(word)}`, { method: "DELETE" });
+}
+export async function fetchFoodVotes() {
+  try { return await sbAll("food_votes?select=word,raw,choice,kind,athlete_id,created_at&order=created_at.desc"); } catch { return []; }
+}
