@@ -1,0 +1,176 @@
+// Supabase（REST）との読み書き。旧アプリと同じ表・同じ形式を使う。
+export const SUPA_URL = "https://uxwevkooivnepuzqzfdz.supabase.co";
+export const SUPA_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV4d2V2a29vaXZuZXB1enF6ZmR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIwNTE5MzMsImV4cCI6MjA4NzYyNzkzM30.FEOWSyZ4139D3BC_mQT8qyIocf2Yw8Xwa4NmbfIORNE";
+
+export async function sb(path, opts = {}) {
+  const res = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
+    ...opts,
+    headers: {
+      apikey: SUPA_KEY,
+      Authorization: `Bearer ${SUPA_KEY}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+      ...(opts.headers || {}),
+    },
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  const t = await res.text();
+  return t ? JSON.parse(t) : [];
+}
+
+// 1回に返る件数には上限（1000件）があるので、ページを分けて全部取る
+export async function sbAll(path, page = 1000) {
+  const out = [];
+  for (let from = 0; ; from += page) {
+    const rows = await sb(path, { headers: { Range: `${from}-${from + page - 1}`, "Range-Unit": "items" } });
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out;
+}
+
+// ---- 端末キャッシュ（通信できないときの表示用） ----
+const cacheGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const cacheSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// ---- 名簿 ----
+export async function fetchRoster() {
+  try {
+    const rows = await sb("roster?select=*&order=created_at.asc");
+    cacheSet("kgf2_roster", rows);
+    return rows;
+  } catch (e) {
+    return cacheGet("kgf2_roster", []);
+  }
+}
+export const cachedRoster = () => cacheGet("kgf2_roster", []);
+
+export async function saveAthlete(a) {
+  const body = {
+    id: a.id, name: a.name, position: a.position ?? "", height: a.height ?? "", goal: a.goal || "bulk",
+    grade: a.grade ?? null, grade_base_year: a.grade_base_year ?? null,
+  };
+  if (a.coach_comment !== undefined) body.coach_comment = a.coach_comment;
+  await sb("roster?on_conflict=id", { method: "POST", body: JSON.stringify(body), headers: { Prefer: "resolution=merge-duplicates,return=representation" } });
+}
+export async function updateAthlete(id, patch) {
+  await sb(`roster?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+export async function deleteAthlete(id) {
+  // 記録は残し、名簿からだけ外す
+  await sb(`roster?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// ---- 体調の記録 ----
+// 一覧用は軽い列だけ取る（食事の中身は除く）
+const LIGHT = "athlete_id,record_date,weight,sleep,fatigue,stamina,kcal_total,pain,throwing_status,memo,saved,snacks,meals,practice:data->>practice,updated_at";
+export async function fetchRecordsSince(fromDate) {
+  const rows = await sbAll(`records?select=${LIGHT}&record_date=gte.${fromDate}&order=record_date.asc,id.asc`);
+  return dedupe(rows);
+}
+export async function fetchAthleteRecords(athleteId) {
+  const key = "kgf2_recs_" + athleteId;
+  try {
+    const rows = dedupe(await sbAll(`records?select=*&athlete_id=eq.${encodeURIComponent(athleteId)}&order=record_date.asc,id.asc`));
+    cacheSet(key, rows.slice(-120));
+    return rows;
+  } catch (e) {
+    return cacheGet(key, []);
+  }
+}
+// 同じ選手・同じ日の行が複数ある場合は、最後に保存したものを使う
+export function dedupe(rows) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = r.athlete_id + "|" + r.record_date;
+    const p = m.get(k);
+    if (!p || String(r.updated_at || r.created_at || "") >= String(p.updated_at || p.created_at || "")) m.set(k, r);
+  }
+  return [...m.values()].sort((a, b) => (a.record_date < b.record_date ? -1 : a.record_date > b.record_date ? 1 : 0));
+}
+
+// 保存。通信できないときは端末にためて、次に開いたときに送る
+const QKEY = "kgf2_queue";
+export function rowFromRecord(athlete, date, rec, kcal) {
+  return {
+    athlete_id: athlete.id,
+    athlete_name: athlete.name,
+    record_date: date,
+    data: rec,
+    weight: parseFloat(rec.weight) || null,
+    sleep: parseFloat(rec.sleep) || null,
+    fatigue: rec.fatigue ?? null,
+    stamina: rec.stamina ?? null,
+    kcal_total: kcal || null,
+    meals: rec.meals || null,
+    snacks: rec.snacks || null,
+    pain: rec.pain || null,
+    throwing_status: rec.throwingStatus || null,
+    memo: rec.memo || null,
+    saved: !!rec.saved,
+    updated_at: new Date().toISOString(),
+  };
+}
+// 同じ選手・同じ日の行があれば上書き（PATCH）、なければ追加（POST）
+async function postRow(row) {
+  const q = `records?athlete_id=eq.${encodeURIComponent(row.athlete_id)}&record_date=eq.${row.record_date}`;
+  const upd = await sb(q, { method: "PATCH", body: JSON.stringify(row), headers: { Prefer: "return=representation" } });
+  if (Array.isArray(upd) && upd.length) return;
+  await sb("records", { method: "POST", body: JSON.stringify(row), headers: { Prefer: "return=minimal" } });
+}
+export async function saveRecordRow(row) {
+  try {
+    await postRow(row);
+    return true;
+  } catch (e) {
+    const q = cacheGet(QKEY, []).filter(r => !(r.athlete_id === row.athlete_id && r.record_date === row.record_date));
+    q.push(row);
+    cacheSet(QKEY, q);
+    return false;
+  }
+}
+export async function flushQueue() {
+  const q = cacheGet(QKEY, []);
+  if (!q.length) return 0;
+  const left = [];
+  for (const r of q) { try { await postRow(r); } catch { left.push(r); } }
+  cacheSet(QKEY, left);
+  return q.length - left.length;
+}
+export const pendingCount = () => cacheGet(QKEY, []).length;
+
+// ---- フィジカル（体力測定・VALD・InBody） ----
+export async function fetchPhysical() {
+  try {
+    const [inbody, recs, meta, players] = await Promise.all([
+      sbAll("phys_inbody?select=date,pid,data&order=date.asc,pid.asc"),
+      sbAll("phys_records?select=app,sess,pid,data&order=sess.asc,pid.asc"),
+      sb("phys_meta?select=app,key,data"),
+      sb("phys_players?select=pid,name,grade,active"),
+    ]);
+    const out = { inbody, recs, meta, players };
+    cacheSet("kgf2_phys", out);
+    return out;
+  } catch (e) {
+    return cacheGet("kgf2_phys", { inbody: [], recs: [], meta: [], players: [] });
+  }
+}
+
+// ---- チーム設定（目標カロリーなど） ----
+export async function fetchTeamSettings() {
+  try {
+    const rows = await sb("phys_meta?app=eq.cond&key=eq.set&select=data");
+    const v = rows?.[0]?.data || null;
+    if (v) cacheSet("kgf2_set", v);
+    return v;
+  } catch { return cacheGet("kgf2_set", null); }
+}
+export async function saveTeamSettings(data) {
+  await sb("phys_meta?on_conflict=app,key", {
+    method: "POST",
+    body: JSON.stringify({ app: "cond", key: "set", data, updated_at: new Date().toISOString() }),
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+  });
+  cacheSet("kgf2_set", data);
+}

@@ -1,9 +1,13 @@
-import { StrictMode } from 'react'
+import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
+import App from './app/App.jsx'
+
+// ?legacy=1 で前の画面（旧アプリ）を開く
+const Legacy = lazy(() => import('./legacy/App.jsx'))
+const legacy = new URLSearchParams(location.search).has('legacy')
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    {legacy ? <Suspense fallback={null}><Legacy /></Suspense> : <App />}
   </StrictMode>,
 )
