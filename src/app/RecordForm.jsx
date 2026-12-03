@@ -26,6 +26,8 @@ function resolve(rec) {
   return r;
 }
 
+const hm = h => { const t = Math.round(h * 60); return `${Math.floor(t / 60)}時間${t % 60 ? (t % 60) + "分" : ""}`; };
+
 export default function RecordForm({ athlete, date, rows, settings, onSaved, onDate }) {
   const today = todayKey();
   const m = byDate(rows);
@@ -36,13 +38,22 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
     try { const d = JSON.parse(localStorage.getItem(DRAFT(athlete.id, date)) || "null"); if (d) return "_snack" in d ? d : { ...d, _snack: snackView(d.snacks) }; } catch {}
     if (existing) return { ...existing, _snack: snackView(existing.snacks) };
     const e = emptyRecord();
-    if (lastRec) e.throwingStatus = lastRec.throwingStatus || "";
     return e;
   });
   const [painOn, setPainOn] = useState(() => (rec.pain || []).length > 0);
   const [busy, setBusy] = useState(false);
   useEffect(() => { try { localStorage.setItem(DRAFT(athlete.id, date), JSON.stringify(rec)); } catch {} }, [rec, athlete.id, date]);
   const set = (k, v) => setRec(r => ({ ...r, [k]: v }));
+  // 就寝・起床から睡眠時間（15分単位）。日付をまたぐ場合は翌日として計算
+  const setSleep = (bed, wake) => setRec(r => {
+    const n = { ...r, bed: bed || "", wake: wake || "" };
+    if (bed && wake) {
+      const toM = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+      let d = toM(wake) - toM(bed); if (d <= 0) d += 24 * 60;
+      n.sleep = String(Math.round(d / 15) / 4);
+    }
+    return n;
+  });
   const target = kcalTarget(athlete, settings);
   const kcal = recKcal(resolve(rec));
   const eats = eatCount(resolve(rec));
@@ -96,21 +107,24 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
       <div className="sec">
         <div className="sec-h"><span className="t">② 体重</span><span className="s">朝・トイレの後に測る</span></div>
         <div className="stepper">
-          <button onClick={() => step("weight", -0.1, pos(lastRec?.weight))} aria-label="0.1kg減らす">−</button>
-          <input className="input" inputMode="decimal" value={rec.weight} placeholder={lastRec?.weight || "--"} onChange={e => set("weight", e.target.value.replace(/[^\d.]/g, ""))} />
+          <button onClick={() => step("weight", -0.1, null)} aria-label="0.1kg減らす">−</button>
+          <input className="input" inputMode="decimal" value={rec.weight} placeholder="--" onChange={e => set("weight", e.target.value.replace(/[^\d.]/g, ""))} />
           <span className="u">kg</span>
-          <button onClick={() => step("weight", 0.1, pos(lastRec?.weight))} aria-label="0.1kg増やす">＋</button>
+          <button onClick={() => step("weight", 0.1, null)} aria-label="0.1kg増やす">＋</button>
         </div>
-        {lastRec?.weight && !rec.weight && <button className="chip" style={{ marginTop: 8 }} onClick={() => set("weight", String(lastRec.weight))}>前回と同じ {lastRec.weight}kg</button>}
       </div>
 
       <div className="sec">
-        <div className="sec-h"><span className="t">③ 睡眠時間</span><span className="s">目標 {settings.sleepTarget}時間</span></div>
-        <div className="chips">
-          {[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(h => (
-            <button key={h} className="chip" aria-pressed={pos(rec.sleep) === h} onClick={() => set("sleep", String(h))}>{h}</button>
-          ))}
-          <input className="input" inputMode="decimal" style={{ width: 80, minHeight: 34 }} value={rec.sleep} placeholder="他" onChange={e => set("sleep", e.target.value.replace(/[^\d.]/g, ""))} aria-label="睡眠時間" />
+        <div className="sec-h"><span className="t">③ 睡眠</span><span className="s">目標 {settings.sleepTarget}時間</span></div>
+        <div className="sleep-row">
+          <label><span>寝た時間</span><input className="input" type="time" value={rec.bed || ""} onChange={e => setSleep(e.target.value, rec.wake)} /></label>
+          <span className="arrow">→</span>
+          <label><span>起きた時間</span><input className="input" type="time" value={rec.wake || ""} onChange={e => setSleep(rec.bed, e.target.value)} /></label>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+          {pos(rec.sleep) != null
+            ? <b style={{ fontSize: 15 }}>睡眠 <span className="num" style={{ fontSize: 22, color: pos(rec.sleep) >= settings.sleepTarget ? "#1e9e5a" : pos(rec.sleep) < 7 ? "var(--red)" : "var(--ink)" }}>{hm(pos(rec.sleep))}</span></b>
+            : <span className="tiny muted">寝た時間と起きた時間を入れると、睡眠時間を自動で計算します</span>}
         </div>
       </div>
 
@@ -121,7 +135,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
       </div>
 
       <div className="sec">
-        <div className="sec-h"><span className="t">⑤ 投げられる状態</span>{lastRec?.throwingStatus && <span className="s">前回のまま</span>}</div>
+        <div className="sec-h"><span className="t">⑤ 投げられる状態</span></div>
         <div className="chips">
           {THROW.map(t => (
             <button key={t.v} className="chip" aria-pressed={rec.throwingStatus === t.v} onClick={() => set("throwingStatus", t.v)}
@@ -135,8 +149,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         <div className="sec-h"><span className="t">⑥ 食事</span><span className="s">{eats}回・<span className="num" style={{ fontSize: 15, color: "var(--ink)" }}>{kcal.toLocaleString()}</span> / {target.toLocaleString()}kcal</span></div>
         <Bar ratio={kcal / target} gold />
         <div className="tiny muted" style={{ margin: "6px 0 8px" }}>食べたものを打ち込むだけでカロリーを自動計算します。</div>
-        <MealText rec={rec} setMeal={setMeal} lastRec={lastRec && recKcal(lastRec) > 0 ? lastRec : null} isProtein={isProtein}
-          onCopy={() => { setRec(r => ({ ...r, meals: JSON.parse(JSON.stringify(lastRec.meals)), _snack: snackView(lastRec.snacks), _snackEdited: true })); toast("前回と同じ食事を入れました。違うところだけ直してください"); }} />
+        <MealText rec={rec} setMeal={setMeal} isProtein={isProtein} />
         <MealScore meals={resolve(rec).meals} snacks={resolve(rec).snacks} kcalTarget={target} bw={pos(rec.weight) ?? pos(lastRec?.weight) ?? 65} goal={athlete.goal || "bulk"} />
       </div>
 

@@ -61,10 +61,9 @@ function Row({ row, meal, text, onText, onPick, onManual, isProtein }) {
   );
 }
 
-export default function MealText({ rec, setMeal, lastRec, onCopy, isProtein, total, target }) {
+export default function MealText({ rec, setMeal, isProtein }) {
   return (
     <div>
-      {lastRec && <button className="link small" style={{ marginBottom: 8 }} onClick={onCopy}>前回と同じ食事を入れる</button>}
       {ROWS.map(r => {
         const meal = r.id === "snack" ? rec._snack : rec.meals[r.id];
         const text = meal?.menuText ?? (meal?.items || []).map(i => i.name).join("、");
