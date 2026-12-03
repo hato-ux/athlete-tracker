@@ -4,6 +4,7 @@ import { saveRecordRow, rowFromRecord } from "./api.js";
 import { todayKey, addDays, mdw, emptyRecord, toRecord, byDate, FATIGUE, THROW, BODY_PARTS, PAIN_LEVELS, pos, recKcal, eatCount, kcalTarget } from "./model.js";
 import { Seg, Bar, toast } from "./ui.jsx";
 import MealText, { buildMeal } from "./MealText.jsx";
+import MealScore from "./MealScore.jsx";
 import { go } from "./App.jsx";
 
 const FOOD_BY_NAME = Object.fromEntries(FOOD_DB.map(f => [f.n, f]));
@@ -136,6 +137,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         <div className="tiny muted" style={{ margin: "6px 0 8px" }}>食べたものを打ち込むだけでカロリーを自動計算します。</div>
         <MealText rec={rec} setMeal={setMeal} lastRec={lastRec && recKcal(lastRec) > 0 ? lastRec : null} isProtein={isProtein}
           onCopy={() => { setRec(r => ({ ...r, meals: JSON.parse(JSON.stringify(lastRec.meals)), _snack: snackView(lastRec.snacks), _snackEdited: true })); toast("前回と同じ食事を入れました。違うところだけ直してください"); }} />
+        <MealScore meals={resolve(rec).meals} snacks={resolve(rec).snacks} kcalTarget={target} eatTarget={settings.eatTarget} />
       </div>
 
       <div className="sec">

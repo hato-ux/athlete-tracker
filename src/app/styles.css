@@ -203,3 +203,19 @@ table.t td.best { background: #e7f4e7; }
 .mt-it span { font: 700 13px/1 "Barlow Condensed", sans-serif; color: var(--mute); }
 .mt-it.unk { border-color: #e0a060; background: #fff5ea; color: #b5651d; }
 .mt-alt { flex-basis: 100%; background: #f6f4ee; border-radius: 10px; padding: 8px; }
+/* 食事の点数とチャート */
+.ms { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 12px; }
+.ms-day { display: flex; gap: 10px; align-items: center; }
+.ms-bars { margin-top: 6px; }
+.ms-bar { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; margin-top: 3px; }
+.ms-bar span { width: 38px; }
+.ms-bar i { flex: 1; height: 7px; border-radius: 4px; background: #eeeae0; position: relative; overflow: hidden; }
+.ms-bar i b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.ms-bar em { font-style: normal; font: 700 12px/1 "Barlow Condensed", sans-serif; color: var(--mute); width: 42px; text-align: right; }
+.ms-note { color: #b5651d; font-weight: 700; margin-top: 6px; }
+.ms-meals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.ms-meal { min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 7px; background: #fff; }
+.ms-meal b { font-size: 14px; }
+.ms-snack { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffaf0; border: 1px solid #f0d9a0; }
+.ms-meal svg { width: 100%; height: auto; max-width: 96px; }
+.ms-meal .tiny.muted { font-size: 10px; white-space: nowrap; }
