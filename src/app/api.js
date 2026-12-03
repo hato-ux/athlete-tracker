@@ -260,3 +260,10 @@ export async function deleteFoodAlias(word) {
 export async function fetchFoodVotes() {
   try { return await sbAll("food_votes?select=word,raw,choice,kind,athlete_id,created_at&order=created_at.desc"); } catch { return []; }
 }
+
+// その日に記録を出した選手（トップ画面の「昨日まだの人」用）
+export async function fetchSubmitted(day) {
+  const key = "kgf2_sub_" + day;
+  try { const rows = await sb(`records?select=athlete_id&record_date=eq.${day}&saved=eq.true`); const ids = rows.map(r => r.athlete_id); cacheSet(key, ids); return ids; }
+  catch { return cacheGet(key, null); }
+}

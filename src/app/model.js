@@ -123,6 +123,7 @@ export const DEFAULT_SETTINGS = {
   eatTarget: 6,
   gainPerWeek: { min: 0.25, max: 0.5 },
   reminders: ["20:30", "22:00"], // 未提出の選手に通知する時刻（日本時間）
+  remindYesterday: "07:00", // 前の日の記録がまだの選手に朝通知する時刻（空なら送らない）
   cutFat: 14, // 体脂肪率がこれ以上の選手は「脂肪を落とす」基準
   cutSpare: 97, // 身長−体重がこれ以上の選手は、体脂肪率が高くても通常
 };

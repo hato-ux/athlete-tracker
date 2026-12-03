@@ -1,10 +1,10 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import "./styles.css";
-import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias } from "./api.js";
+import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted } from "./api.js";
 import { setLearned } from "./foodText.js";
 setLearned(cachedAlias());
-import { gradeOf, mergeSettings, GOALS, POSITIONS, genId, schoolYear } from "./model.js";
+import { gradeOf, mergeSettings, GOALS, POSITIONS, genId, schoolYear, todayKey, addDays, mdw } from "./model.js";
 import { Header, Seg, Sheet, ToastHost, toast, Spinner } from "./ui.jsx";
 import PlayerApp from "./PlayerApp.jsx";
 import CoachApp from "./CoachApp.jsx";
@@ -68,8 +68,18 @@ function NotFound() {
 }
 
 function Top({ roster }) {
-  const meId = getMe();
-  const me = roster.find(a => a.id === meId);
+  // 昨日の記録がまだの選手（1・2年）
+  const yday = addDays(todayKey(), -1);
+  const [subIds, setSubIds] = useState(null);
+  useEffect(() => {
+    const f = () => fetchSubmitted(yday).then(setSubIds);
+    f();
+    const vis = () => document.visibilityState === "visible" && f();
+    document.addEventListener("visibilitychange", vis);
+    return () => document.removeEventListener("visibilitychange", vis);
+  }, [yday]);
+  const targets = roster.filter(a => [1, 2].includes(gradeOf(a)));
+  const notYet = subIds ? targets.filter(a => !subIds.includes(a.id)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja")) : null;
   return (
     <div className="top">
       <div style={{ maxWidth: 520, margin: "0 auto", width: "100%" }}>
@@ -77,13 +87,22 @@ function Top({ roster }) {
         <div className="brand">KANTO GAKUEN BASEBALL</div>
         <h1>コンディション<br />管理</h1>
         <Countdown dark />
-        {me && (
-          <button className="choice me" onClick={() => go(`/p/${me.id}`)}>
-            <b>{me.name} の記録へ</b><span>この端末で前回使った選手</span>
-          </button>
+        {notYet && targets.length > 0 && (
+          <div className={"yday" + (notYet.length ? "" : " ok")}>
+            <div className="yday-h">
+              {notYet.length ? <>⚠️ {mdw(yday)}（昨日）の記録がまだの人</> : <>✅ {mdw(yday)}（昨日）は全員記録できました</>}
+              <span className="yday-n">{targets.length - notYet.length}/{targets.length}人</span>
+            </div>
+            {notYet.length > 0 && <>
+              <div className="yday-names">
+                {notYet.map(a => <button key={a.id} onClick={() => { setMe(a.id); go(`/p/${a.id}/rec/${yday}`); }}>{a.name}</button>)}
+              </div>
+              <div className="yday-foot">自分の名前を押すと、昨日の記録をそのまま入れられます</div>
+            </>}
+          </div>
         )}
         <button className="choice" onClick={() => go("/p")}>
-          <b>⚾ 選手</b><span>{me ? "別の選手を選ぶ" : "自分の名前を選んで、今日の記録をつける"}</span>
+          <b>⚾ 選手</b><span>自分の名前を選んで、今日の記録をつける</span>
         </button>
         <button className="choice" onClick={() => go("/c")}>
           <b>📋 指導者</b><span>提出状況・要注意の選手・学年比較・フィジカル</span>

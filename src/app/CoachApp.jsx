@@ -72,7 +72,14 @@ function Today({ roster, byAthlete, settings, updated }) {
     return { a, rec: row?.saved ? toRecord(row) : null, alerts: alertsFor(a, rs, day, settings) };
   });
   const done = info.filter(x => x.rec);
-  const notYet = info.filter(x => !x.rec);
+  // 何日続けて出していないか（その日を含む）
+  const missDays = a => { const rs = byAthlete[a.id] || []; let n = 0; for (let d = day; n < 30; d = addDays(d, -1)) { if (rs.some(r => r.record_date === d && r.saved)) break; n++; } return n; };
+  const notYet = info.filter(x => !x.rec).map(x => ({ ...x, miss: missDays(x.a) })).sort((p, q) => q.miss - p.miss);
+  const noBell = notYet.filter(x => !subs.has(x.a.id));
+  const copyNames = async () => {
+    const t = `【${mdw(day)}の記録がまだの人】\n${notYet.map(x => x.a.name + (x.miss >= 3 ? `（${x.miss >= 30 ? "30日以上" : x.miss + "日"}出ていない）` : "")).join("\n")}\n体重・睡眠・食事を記録しよう！`;
+    try { await navigator.clipboard.writeText(t); toast("名前をコピーしました。LINEに貼り付けられます"); } catch { prompt("コピーしてください", t); }
+  };
   // 選手ごとに1行（理由はまとめて表示）
   const alerts = info.map(x => ({ a: x.a, list: x.alerts.filter(al => al.lv !== "info" || al.code === "throw").sort((p, q) => LV_ORDER[p.lv] - LV_ORDER[q.lv]) }))
     .filter(x => x.list.length).map(x => ({ ...x, lv: x.list[0].lv }))
@@ -102,8 +109,14 @@ function Today({ roster, byAthlete, settings, updated }) {
             </div>
           ))}
           {notYet.length > 0 && <>
-            <div className="lab" style={{ marginTop: 10 }}>まだの選手（{notYet.length}人）</div>
-            <div className="chips">{notYet.map(x => <button key={x.a.id} className="chip" onClick={() => go(`/c/a/${x.a.id}`)}>{x.a.name}{subs.has(x.a.id) ? " 🔔" : ""}</button>)}</div>
+            <div className="lab" style={{ marginTop: 10, display: "flex", alignItems: "center" }}>まだの選手（{notYet.length}人）
+              <button className="btn sm ghost" style={{ marginLeft: "auto", minHeight: 30 }} onClick={copyNames}>📋 名前をコピー</button></div>
+            <div className="chips">{notYet.map(x => (
+              <button key={x.a.id} className="chip" onClick={() => go(`/c/a/${x.a.id}`)}
+                style={x.miss >= 3 ? { background: "#fdecea", borderColor: "#e5a59a", color: "#a1281b" } : null}>
+                {x.a.name}{x.miss >= 3 ? `（${x.miss >= 30 ? "30日〜" : x.miss + "日"}）` : ""}{subs.has(x.a.id) ? " 🔔" : " 🔕"}
+              </button>))}</div>
+            <div className="tiny muted" style={{ marginTop: 6 }}>赤＝3日以上続けて出していない　🔔＝通知オン　🔕＝通知オフ{noBell.length ? `（${noBell.length}人は通知が届きません。選手のホームの「通知をオンにする」を押すよう声かけを）` : ""}</div>
             {day === todayKey() && <NotifyNow notYet={notYet.filter(x => [1, 2].includes(gradeOf(x.a)))} subs={subs} settings={settings} />}
           </>}
         </div>
@@ -391,6 +404,12 @@ function Settings({ settings, setSettings, roster, reload }) {
             {(s.reminders || []).length < 4 && <button className="chip add" onClick={() => setS({ ...s, reminders: [...(s.reminders || []), "21:00"] })}>＋ 時刻を追加</button>}
           </div>
           <div className="tiny muted" style={{ marginTop: 4 }}>15分単位。その時刻に、1・2年で記録がまだの選手（通知をオンにした人）に届きます。</div>
+        </div>
+        <div className="field" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <label style={{ margin: 0 }}>前の日の記録がまだの選手に、朝も通知</label>
+          <input type="time" className="input" step="900" value={s.remindYesterday || ""} onChange={e => setS({ ...s, remindYesterday: e.target.value })} style={{ maxWidth: 140 }} />
+          <button className="chip" onClick={() => setS({ ...s, remindYesterday: "" })}>送らない</button>
+          <div className="tiny muted" style={{ width: "100%" }}>押すと前の日の記録画面が開き、そのまま入れられます。</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn" disabled={busy} onClick={save}>{busy ? "保存中…" : "保存する"}</button>

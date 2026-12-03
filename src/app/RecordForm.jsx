@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FOOD_DB } from "./foods.js";
 import { saveRecordRow, rowFromRecord } from "./api.js";
 import { todayKey, addDays, mdw, emptyRecord, toRecord, byDate, FATIGUE, THROW, BODY_PARTS, PAIN_LEVELS, pos, recKcal, eatCount, kcalTarget } from "./model.js";
-import { Seg, Bar, toast } from "./ui.jsx";
+import { Seg, Bar, toast, Sheet } from "./ui.jsx";
 import MealText, { buildMeal } from "./MealText.jsx";
 import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
@@ -64,9 +64,26 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
   const setMeal = (id, fn) => setRec(r => id === "snack" ? { ...r, _snack: fn(r._snack), _snackEdited: true } : { ...r, meals: { ...r.meals, [id]: fn(r.meals[id]) } });
   const isPitcher = athlete.position === "投手" || athlete.position === "捕手";
 
-  const save = async () => {
+  // 入れ忘れの確認
+  const [miss, setMiss] = useState(null);
+  const missing = () => {
+    const l = [];
+    if (!pos(rec.weight)) l.push({ id: "sec-weight", t: "体重", why: "体の変化の評価と、たんぱく質の目標が出せません" });
+    if (!pos(rec.sleep)) l.push({ id: "sec-sleep", t: "睡眠（寝た時間・起きた時間）", why: "睡眠の評価と体調の判定ができません" });
+    if (!eats) l.push({ id: "sec-meal", t: "食事", why: "食事の点数とアドバイスが出せません" });
+    else if (eats < 3 && date !== today) l.push({ id: "sec-meal", t: `食事（${eats}回分だけ）`, why: "入れていない食事があれば足そう" });
+    return l;
+  };
+  const goTo = id => { setMiss(null); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+  const save = () => {
     if (busy) return;
-    if (!pos(rec.weight) && !pos(rec.sleep)) { toast("体重か睡眠のどちらかは入れてください"); return; }
+    const l = missing();
+    if (l.length) { setMiss(l); return; }
+    doSave();
+  };
+  const doSave = async () => {
+    setMiss(null);
+    if (busy) return;
     setBusy(true);
     const r = { ...resolve(rec), pain: painOn ? rec.pain : [], saved: true };
     const row = rowFromRecord(athlete, date, r, recKcal(r));
@@ -109,7 +126,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         </div>
       </div>
 
-      <div className="sec">
+      <div className="sec" id="sec-weight">
         <div className="sec-h"><span className="t">② 体重</span><span className="s">朝・トイレの後に測る</span></div>
         <div className="stepper">
           <button onClick={() => step("weight", -0.1, null)} aria-label="0.1kg減らす">−</button>
@@ -119,7 +136,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         </div>
       </div>
 
-      <div className="sec">
+      <div className="sec" id="sec-sleep">
         <div className="sec-h"><span className="t">③ 睡眠</span><span className="s">目標 {settings.sleepTarget}時間</span></div>
         <div className="sleep-row">
           <label><span>寝た時間</span><input className="input" type="time" value={rec.bed || ""} onChange={e => setSleep(e.target.value, rec.wake)} /></label>
@@ -150,7 +167,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         {!isPitcher && <div className="tiny muted" style={{ marginTop: 6 }}>投げるのに問題がなければ「制限なし」</div>}
       </div>
 
-      <div className="sec">
+      <div className="sec" id="sec-meal">
         <div className="sec-h"><span className="t">⑥ 食事</span><span className="s">{eats}回・<span className="num" style={{ fontSize: 15, color: "var(--ink)" }}>{kcal.toLocaleString()}</span> / {target.toLocaleString()}kcal</span></div>
         <Bar ratio={kcal / target} gold />
         <div className="tiny muted" style={{ margin: "6px 0 8px" }}>食べたものを打ち込むだけでカロリーを自動計算します。</div>
@@ -167,6 +184,23 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         </div>
         <textarea className="input" placeholder="気になること・指導者に伝えたいこと（任意）" value={rec.memo || ""} onChange={e => set("memo", e.target.value)} />
       </div>
+
+      {miss && (
+        <Sheet title="まだ入っていない項目があります" onClose={() => setMiss(null)}>
+          <div className="miss-list">
+            {miss.map(m => (
+              <button key={m.id + m.t} className="miss" onClick={() => goTo(m.id)}>
+                <b>⚠️ {m.t}</b><span>{m.why}</span><span className="go">入れる ›</span>
+              </button>
+            ))}
+          </div>
+          {!pos(rec.weight) && <div className="small muted" style={{ margin: "10px 2px" }}>体重は毎朝トイレの後に測ろう。どうしても測れない日は「このまま保存する」でOK。</div>}
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => goTo(miss[0].id)}>戻って入れる</button>
+          {pos(rec.weight) || pos(rec.sleep)
+            ? <button className="btn block ghost" style={{ marginTop: 8 }} onClick={doSave}>このまま保存する</button>
+            : <div className="small" style={{ marginTop: 10, fontWeight: 800, color: "var(--red)" }}>体重か睡眠のどちらかは入れてから保存してください。</div>}
+        </Sheet>
+      )}
 
       <div className="sticky-save"><div className="in">
         <button className="btn block gold" disabled={busy} onClick={save} style={{ boxShadow: "0 6px 18px rgba(0,0,0,.18)" }}>
