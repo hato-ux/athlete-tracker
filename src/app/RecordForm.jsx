@@ -1,45 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
 import { FOOD_DB } from "./foods.js";
 import { saveRecordRow, rowFromRecord } from "./api.js";
-import { todayKey, addDays, mdw, emptyRecord, toRecord, byDate, MEALS, SNACK_SLOTS, FATIGUE, THROW, BODY_PARTS, PAIN_LEVELS, pos, recKcal, eatCount, kcalTarget, favoriteFoods, mealKcal } from "./model.js";
-import { Seg, Sheet, Bar, toast } from "./ui.jsx";
+import { todayKey, addDays, mdw, emptyRecord, toRecord, byDate, FATIGUE, THROW, BODY_PARTS, PAIN_LEVELS, pos, recKcal, eatCount, kcalTarget } from "./model.js";
+import { Seg, Bar, toast } from "./ui.jsx";
+import MealText, { buildMeal } from "./MealText.jsx";
 import { go } from "./App.jsx";
 
 const FOOD_BY_NAME = Object.fromEntries(FOOD_DB.map(f => [f.n, f]));
 const PROTEIN_CATS = new Set(["肉", "魚", "乳製品"]);
-const PROTEIN_WORDS = ["卵", "たまご", "納豆", "豆腐", "プロテイン", "牛乳", "ヨーグルト", "チーズ", "サラダチキン", "ささみ", "ツナ", "鮭", "厚揚げ", "豆乳"];
+const PROTEIN_WORDS = ["卵", "たまご", "玉子", "納豆", "豆腐", "プロテイン", "牛乳", "ヨーグルト", "チーズ", "サラダチキン", "ささみ", "ツナ", "鮭", "厚揚げ", "豆乳", "唐揚げ", "から揚げ", "からあげ", "チキン", "肉", "鶏", "豚", "牛", "魚", "サバ", "鯖", "ハム", "ベーコン", "ウインナー", "ソーセージ", "カツ", "ハンバーグ", "餃子", "焼き鳥", "えび", "エビ", "いか", "イカ", "まぐろ", "マグロ", "サーモン", "しらす", "ちくわ", "かまぼこ"];
 export const isProtein = name => { const f = FOOD_BY_NAME[name]; return (f && PROTEIN_CATS.has(f.cat)) || PROTEIN_WORDS.some(w => String(name).includes(w)); };
 
-// 食事の並び（朝→補食①→昼→補食②→補食③→夜）
-const SLOTS = [
-  { id: "morning", label: "朝ごはん", meal: true },
-  { id: "s1", label: "補食①（午前）" },
-  { id: "lunch", label: "昼ごはん", meal: true },
-  { id: "s2", label: "補食②（練習前）" },
-  { id: "s3", label: "補食③（練習後）" },
-  { id: "dinner", label: "夜ごはん", meal: true },
-];
 const DRAFT = (id, d) => `kgf2_draft_${id}_${d}`;
-
-function getSlot(rec, id) {
-  if (MEALS.some(m => m.key === id)) return rec.meals[id];
-  return (rec.snacks || []).find(s => s.slot === id) || null;
+// 補食は入力では1つにまとめる（旧データの補食①〜③は、書き直したときに1つになる）
+function snackView(snacks) {
+  const list = snacks || [];
+  if (list.length === 1 && list[0].menuText != null && list[0].menuText !== "") return { ...list[0] };
+  const items = list.flatMap(s => s.items?.length ? s.items : (parseFloat(s.kcal) > 0 ? [{ name: s.label || s.note || "補食", unit: "", kcal: parseFloat(s.kcal) }] : []));
+  return items.length ? { items, kcal: String(items.reduce((t, i) => t + (parseFloat(i.kcal) || 0), 0)) } : null;
 }
-function withSlot(rec, id, fn) {
-  const r = { ...rec, meals: { ...rec.meals }, snacks: [...(rec.snacks || [])] };
-  if (MEALS.some(m => m.key === id)) { r.meals[id] = finish(fn(r.meals[id])); return r; }
-  const i = r.snacks.findIndex(s => s.slot === id);
-  const cur = i >= 0 ? r.snacks[i] : { slot: id, label: SNACK_SLOTS.find(s => s.slot === id)?.label || "補食", menuText: "", kcal: "", note: "", items: [], img: null, busy: false };
-  const next = finish(fn(cur));
-  if (!next.items.length) { if (i >= 0) r.snacks.splice(i, 1); }
-  else if (i >= 0) r.snacks[i] = next; else r.snacks.push(next);
+function resolve(rec) {
+  const { _snack, _snackEdited, ...r } = rec;
+  if (_snackEdited) r.snacks = _snack && (_snack.items || []).length ? [{ slot: "s3", label: "補食", img: null, busy: false, ..._snack }] : [];
   return r;
-}
-// 品目から kcal と note を作る（旧アプリでも読める形）
-function finish(m) {
-  const items = m.items || [];
-  const k = items.reduce((t, i) => t + (parseFloat(i.kcal) || 0), 0);
-  return { ...m, items, kcal: items.length ? String(Math.round(k)) : (m.items ? "" : m.kcal), note: items.map(i => `${i.name} ${i.kcal}kcal`).join(" / "), label: m.label ?? (items[0]?.name || "") };
 }
 
 export default function RecordForm({ athlete, date, rows, settings, onSaved, onDate }) {
@@ -49,27 +32,26 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
   const last = useMemo(() => [...rows].reverse().find(r => r.record_date < date && r.saved), [rows, date]);
   const lastRec = last ? toRecord(last) : null;
   const [rec, setRec] = useState(() => {
-    try { const d = JSON.parse(localStorage.getItem(DRAFT(athlete.id, date)) || "null"); if (d) return d; } catch {}
-    if (existing) return existing;
+    try { const d = JSON.parse(localStorage.getItem(DRAFT(athlete.id, date)) || "null"); if (d) return "_snack" in d ? d : { ...d, _snack: snackView(d.snacks) }; } catch {}
+    if (existing) return { ...existing, _snack: snackView(existing.snacks) };
     const e = emptyRecord();
     if (lastRec) e.throwingStatus = lastRec.throwingStatus || "";
     return e;
   });
   const [painOn, setPainOn] = useState(() => (rec.pain || []).length > 0);
-  const [foodFor, setFoodFor] = useState(null);
   const [busy, setBusy] = useState(false);
-  const favs = useMemo(() => favoriteFoods(rows), [rows]);
   useEffect(() => { try { localStorage.setItem(DRAFT(athlete.id, date), JSON.stringify(rec)); } catch {} }, [rec, athlete.id, date]);
   const set = (k, v) => setRec(r => ({ ...r, [k]: v }));
   const target = kcalTarget(athlete, settings);
-  const kcal = recKcal(rec);
-  const eats = eatCount(rec);
+  const kcal = recKcal(resolve(rec));
+  const eats = eatCount(resolve(rec));
+  const setMeal = (id, fn) => setRec(r => id === "snack" ? { ...r, _snack: fn(r._snack), _snackEdited: true } : { ...r, meals: { ...r.meals, [id]: fn(r.meals[id]) } });
   const isPitcher = athlete.position === "投手" || athlete.position === "捕手";
 
   const save = async () => {
     if (!pos(rec.weight) && !pos(rec.sleep)) { toast("体重か睡眠のどちらかは入れてください"); return; }
     setBusy(true);
-    const r = { ...rec, pain: painOn ? rec.pain : [], saved: true };
+    const r = { ...resolve(rec), pain: painOn ? rec.pain : [], saved: true };
     const row = rowFromRecord(athlete, date, r, recKcal(r));
     const ok = await saveRecordRow(row);
     try { localStorage.removeItem(DRAFT(athlete.id, date)); } catch {}
@@ -151,35 +133,9 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
       <div className="sec">
         <div className="sec-h"><span className="t">⑥ 食事</span><span className="s">{eats}回・<span className="num" style={{ fontSize: 15, color: "var(--ink)" }}>{kcal.toLocaleString()}</span> / {target.toLocaleString()}kcal</span></div>
         <Bar ratio={kcal / target} gold />
-        <div className="tiny muted" style={{ margin: "6px 0 10px" }}>1日{settings.eatTarget}回に分けて食べるのが増量の近道。肉・魚・卵・大豆・乳製品を毎食入れる。</div>
-        {SLOTS.map(s => {
-          const sl = getSlot(rec, s.id);
-          const items = sl?.items || [];
-          const legacyText = !items.length && sl && mealKcal(sl) > 0;
-          const prot = items.some(i => isProtein(i.name));
-          return (
-            <div key={s.id} className={"slot" + (items.length || legacyText ? " on" : "")}>
-              <div className="slot-h">
-                <span className="t">{s.label}</span>
-                {s.meal && items.length > 0 && <span className="tag" style={{ background: prot ? "#e2f2e2" : "#fbeee0", color: prot ? "#1e7a45" : "#b5651d" }}>{prot ? "たんぱく質○" : "たんぱく質なし"}</span>}
-                <span className="k">{mealKcal(sl) ? Math.round(mealKcal(sl)) + "kcal" : ""}</span>
-              </div>
-              {items.map((it, i) => (
-                <div key={i} className="food">
-                  <span>{it.name}</span><span className="tiny muted">{it.unit}</span>
-                  <span className="num" style={{ marginLeft: "auto" }}>{it.kcal}</span>
-                  <button className="x" aria-label="消す" onClick={() => setRec(r => withSlot(r, s.id, m => ({ ...m, items: m.items.filter((_, j) => j !== i) })))}>✕</button>
-                </div>
-              ))}
-              {legacyText && <div className="tiny muted">{sl.note || sl.menuText}</div>}
-              <button className="chip add" style={{ marginTop: 6 }} onClick={() => setFoodFor(s)}>＋ 食べたものを追加</button>
-            </div>
-          );
-        })}
-        {(rec.snacks || []).filter(s => !s.slot).map((s, i) => (
-          <div key={"o" + i} className="slot on"><div className="slot-h"><span className="t">補食</span><span className="k">{Math.round(mealKcal(s))}kcal</span></div>
-            <div className="tiny muted">{s.note || s.label}</div></div>
-        ))}
+        <div className="tiny muted" style={{ margin: "6px 0 8px" }}>食べたものを打ち込むだけでカロリーを自動計算します。</div>
+        <MealText rec={rec} setMeal={setMeal} lastRec={lastRec && recKcal(lastRec) > 0 ? lastRec : null} isProtein={isProtein}
+          onCopy={() => { setRec(r => ({ ...r, meals: JSON.parse(JSON.stringify(lastRec.meals)), _snack: snackView(lastRec.snacks), _snackEdited: true })); toast("前回と同じ食事を入れました。違うところだけ直してください"); }} />
       </div>
 
       <div className="sec">
@@ -197,13 +153,6 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         <button className="link small" style={{ display: "block", margin: "8px auto 0" }} onClick={() => go(`/p/${athlete.id}`)}>保存しないで戻る（入力は端末に残ります）</button>
       </div></div>
 
-      {foodFor && (
-        <FoodSheet slot={foodFor} favs={favs} rec={rec}
-          onAdd={item => setRec(r => withSlot(r, foodFor.id, m => ({ ...m, items: [...(m.items || []), item] })))}
-          onCopy={items => setRec(r => withSlot(r, foodFor.id, m => ({ ...m, items: [...(m.items || []), ...items] })))}
-          lastSlot={lastRec ? getSlot(lastRec, foodFor.id) : null}
-          onClose={() => setFoodFor(null)} />
-      )}
     </div>
   );
 }
@@ -231,61 +180,5 @@ function PainPicker({ pain, onChange }) {
       ))}
       {pain.some(p => p.level >= 2) && <div className="small" style={{ color: "var(--red)", fontWeight: 800, marginTop: 8 }}>強い痛みは無理をせず、必ず指導者に直接伝えてください。</div>}
     </div>
-  );
-}
-
-const CATS = ["主食", "肉", "魚", "副菜", "乳製品", "果物", "補食", "コンビニ", "ファスト", "菓子", "飲物"];
-function FoodSheet({ slot, favs, onAdd, onCopy, lastSlot, onClose }) {
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState(slot.meal ? "主食" : "補食");
-  const [custom, setCustom] = useState({ name: "", kcal: "" });
-  const [added, setAdded] = useState([]);
-  const res = useMemo(() => {
-    const s = q.trim();
-    if (s) return FOOD_DB.filter(f => f.n.includes(s) || f.cat.includes(s)).slice(0, 60);
-    return FOOD_DB.filter(f => f.cat === cat);
-  }, [q, cat]);
-  const add = (name, unit, kcal) => { onAdd({ name, unit, kcal }); setAdded(a => [...a, name]); };
-  return (
-    <Sheet title={`${slot.label}に追加`} onClose={onClose}>
-      {added.length > 0 && <div className="small" style={{ fontWeight: 800, color: "var(--green2)", marginBottom: 8 }}>追加：{added.join("、")}</div>}
-      {lastSlot?.items?.length > 0 && (
-        <button className="btn ghost sm block" style={{ marginBottom: 10 }} onClick={() => { onCopy(lastSlot.items); onClose(); toast("前回と同じものを入れました"); }}>
-          前回と同じ（{lastSlot.items.map(i => i.name).slice(0, 3).join("・")}{lastSlot.items.length > 3 ? "…" : ""}）
-        </button>
-      )}
-      <input className="input" placeholder="食品名で探す（例：唐揚げ、おにぎり）" value={q} onChange={e => setQ(e.target.value)} autoFocus />
-      {!q && favs.length > 0 && (
-        <>
-          <div className="lab" style={{ marginTop: 12 }}>よく食べるもの</div>
-          <div className="chips">
-            {favs.map(f => <button key={f.name} className="chip" onClick={() => add(f.name, f.unit, f.kcal)}>{f.name}<span className="tiny muted">{f.kcal}</span></button>)}
-          </div>
-        </>
-      )}
-      {!q && (
-        <div className="scroll-x" style={{ margin: "12px 0 6px" }}>
-          <div style={{ display: "flex", gap: 6 }}>
-            {CATS.map(c => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)} style={{ flexShrink: 0 }}>{c}</button>)}
-          </div>
-        </div>
-      )}
-      <div style={{ marginTop: 6 }}>
-        {res.map(f => (
-          <button key={f.n} className="food" onClick={() => add(f.n, f.unit, f.k)} style={{ width: "100%", background: "none", border: 0, borderBottom: "1px dashed var(--line)", textAlign: "left", padding: "9px 2px" }}>
-            <span style={{ fontWeight: 700 }}>{f.n}</span><span className="tiny muted">{f.unit}</span>
-            <span className="num" style={{ marginLeft: "auto", fontSize: 16 }}>{f.k}</span><span className="tiny muted">kcal ＋</span>
-          </button>
-        ))}
-        {!res.length && <div className="empty">見つかりません。下で自分で入れてください。</div>}
-      </div>
-      <div className="lab" style={{ marginTop: 14 }}>リストにないもの</div>
-      <div style={{ display: "flex", gap: 6 }}>
-        <input className="input" placeholder="名前" value={custom.name} onChange={e => setCustom(c => ({ ...c, name: e.target.value }))} />
-        <input className="input" placeholder="kcal" inputMode="numeric" style={{ width: 90 }} value={custom.kcal} onChange={e => setCustom(c => ({ ...c, kcal: e.target.value.replace(/\D/g, "") }))} />
-        <button className="btn sm" disabled={!custom.name.trim()} onClick={() => { add(custom.name.trim(), "", parseInt(custom.kcal) || 0); setCustom({ name: "", kcal: "" }); }}>追加</button>
-      </div>
-      <button className="btn block" style={{ marginTop: 16 }} onClick={onClose}>完了</button>
-    </Sheet>
   );
 }
