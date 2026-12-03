@@ -9,6 +9,8 @@ import PhysicalView from "./Physical.jsx";
 import NotifyCard from "./Notify.jsx";
 import LifeScoreCard from "./LifeScore.jsx";
 import MealScore from "./MealScore.jsx";
+import AdviceCard from "./AdviceCard.jsx";
+import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
   const tab = route[2] || "home";
@@ -36,7 +38,7 @@ export default function PlayerApp({ athlete, settings, route }) {
         <Header sub={`${g ? g + "年" : ""}${athlete.position ? "・" + athlete.position : ""}　${GOALS[athlete.goal]?.icon || ""}${GOALS[athlete.goal]?.label || ""}`} title={athlete.name}
           onBack={() => go("/")} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
         {!rows ? <Spinner /> :
-          tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => go(`/p/${athlete.id}/rec/${d}`)} /> :
+          tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => go(`/p/${athlete.id}/rec/${d}`)} phys={phys} /> :
           tab === "data" ? <div className="page"><ConditionCharts athlete={athlete} rows={rows} settings={settings} /></div> :
           tab === "phys" ? <div className="page">{phys ? <PhysicalView athlete={athlete} phys={phys} /> : <Spinner />}</div> :
           <PlayerHome athlete={athlete} rows={rows} settings={settings} phys={phys} />}
@@ -51,8 +53,9 @@ function PlayerHome({ athlete, rows, settings, phys }) {
   const m = byDate(rows);
   const t = m[today]?.saved ? toRecord(m[today]) : null;
   const st = streak(rows, today);
-  const target = kcalTarget(athlete, settings);
   const w = weeklyWeightChange(rows, today);
+  const plan = bodyPlan(athlete, phys, settings, pos(t?.weight) ?? (w.now != null ? Math.round(w.now * 10) / 10 : null));
+  const target = plan.kcal || kcalTarget(athlete, settings);
   const from7 = addDays(today, -6);
   const sleep7 = windowAvg(rows, from7, today, r => pos(r.sleep));
   const kcal7 = windowAvg(rows.filter(r => r.saved), from7, today, r => recKcal(toRecord(r)) || null);
@@ -82,7 +85,7 @@ function PlayerHome({ athlete, rows, settings, phys }) {
             <div className="small" style={{ display: "flex", fontWeight: 800 }}><span>摂取カロリー</span><span className="num" style={{ marginLeft: "auto", fontSize: 16 }}>{recKcal(t).toLocaleString()} / {target.toLocaleString()}kcal</span></div>
             <Bar ratio={recKcal(t) / target} gold />
           </div>
-          <MealScore meals={t.meals} snacks={t.snacks} kcalTarget={target} bw={pos(t.weight) ?? (w.now != null ? Math.round(w.now * 10) / 10 : 65)} goal={athlete.goal || "bulk"} />
+          <MealScore meals={t.meals} snacks={t.snacks} kcalTarget={target} bw={plan.bw} goal={athlete.goal || "bulk"} plan={plan} />
           <button className="btn ghost block" style={{ marginTop: 12 }} onClick={() => go(`/p/${athlete.id}/rec/${today}`)}>記録を直す・食事を足す</button>
         </div>
       ) : (
@@ -95,6 +98,8 @@ function PlayerHome({ athlete, rows, settings, phys }) {
           )}
         </div>
       )}
+
+      {t && <AdviceCard rec={t} meals={t.meals} snacks={t.snacks} plan={plan} settings={settings} />}
 
       <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
 

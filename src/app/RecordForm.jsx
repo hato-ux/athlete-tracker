@@ -5,6 +5,8 @@ import { todayKey, addDays, mdw, emptyRecord, toRecord, byDate, FATIGUE, THROW, 
 import { Seg, Bar, toast } from "./ui.jsx";
 import MealText, { buildMeal } from "./MealText.jsx";
 import MealScore from "./MealScore.jsx";
+import AdviceCard from "./AdviceCard.jsx";
+import { bodyPlan } from "./advice.js";
 import { go } from "./App.jsx";
 
 const FOOD_BY_NAME = Object.fromEntries(FOOD_DB.map(f => [f.n, f]));
@@ -28,7 +30,7 @@ function resolve(rec) {
 
 const hm = h => { const t = Math.round(h * 60); return `${Math.floor(t / 60)}時間${t % 60 ? (t % 60) + "分" : ""}`; };
 
-export default function RecordForm({ athlete, date, rows, settings, onSaved, onDate }) {
+export default function RecordForm({ athlete, date, rows, settings, onSaved, onDate, phys }) {
   const today = todayKey();
   const m = byDate(rows);
   const existing = m[date] ? toRecord(m[date]) : null;
@@ -54,7 +56,8 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
     }
     return n;
   });
-  const target = kcalTarget(athlete, settings);
+  const plan = bodyPlan(athlete, phys, settings, pos(rec.weight) ?? pos(lastRec?.weight));
+  const target = plan.kcal || kcalTarget(athlete, settings);
   const kcal = recKcal(resolve(rec));
   const eats = eatCount(resolve(rec));
   const setMeal = (id, fn) => setRec(r => id === "snack" ? { ...r, _snack: fn(r._snack), _snackEdited: true } : { ...r, meals: { ...r.meals, [id]: fn(r.meals[id]) } });
@@ -150,8 +153,10 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         <Bar ratio={kcal / target} gold />
         <div className="tiny muted" style={{ margin: "6px 0 8px" }}>食べたものを打ち込むだけでカロリーを自動計算します。</div>
         <MealText rec={rec} setMeal={setMeal} isProtein={isProtein} />
-        <MealScore meals={resolve(rec).meals} snacks={resolve(rec).snacks} kcalTarget={target} bw={pos(rec.weight) ?? pos(lastRec?.weight) ?? 65} goal={athlete.goal || "bulk"} />
+        <MealScore meals={resolve(rec).meals} snacks={resolve(rec).snacks} kcalTarget={target} bw={plan.bw} goal={athlete.goal || "bulk"} plan={plan} />
       </div>
+
+      <AdviceCard rec={rec} meals={resolve(rec).meals} snacks={resolve(rec).snacks} plan={plan} settings={settings} title={`${date === today ? "今日" : mdw(date)}のアドバイス`} />
 
       <div className="sec">
         <div className="sec-h"><span className="t">⑦ 練習時間・メモ</span></div>

@@ -36,8 +36,9 @@ function Badge({ s, big }) {
 const fmt = (k, v) => (k === "fe" ? v.toFixed(1) : Math.round(v).toLocaleString());
 const tgtTxt = (k, T) => (k === "fatpct" ? `${T.fatpct[0]}〜${T.fatpct[1]}` : fmt(k, T[k]));
 
-export default function MealScore({ meals, snacks, kcalTarget, bw, goal }) {
-  const T = dayTargets(bw || 65, kcalTarget, goal);
+export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan }) {
+  const T = { ...dayTargets(bw || 65, plan?.kcal || kcalTarget, goal), ...(plan ? { p: plan.p, c: plan.c, fatpct: [20, plan.fatMax] } : {}) };
+  kcalTarget = T.kcal;
   const MT = mealTargets(T);
   const snackItems = (snacks || []).flatMap(s => s.items || []);
   const mealItems = ["morning", "lunch", "dinner"].map(k => meals?.[k]?.items || []);
@@ -94,7 +95,7 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal }) {
       </div>
       <div className="small ms-snack"><b>補食</b>{snackItems.length ? <> {Math.round(sn.kcal)}kcal・たんぱく質{Math.round(sn.p)}g・炭水化物{Math.round(sn.c)}g</> : <span className="muted"> なし（練習前後におにぎり・牛乳などを）</span>}</div>
       {day.unknownKcal > 0 && <div className="tiny" style={{ color: "#b5651d", marginTop: 4 }}>※リストにない食べ物（{Math.round(day.unknownKcal)}kcal分）は栄養素に入っていません。</div>}
-      <div className="tiny muted" style={{ marginTop: 6 }}>目標は体重{bw || 65}kgで計算（たんぱく質 体重×{goal === "bulk" || !goal ? "2.0" : "1.6"}g・炭水化物 体重×6g・脂質はエネルギーの20〜30%、カルシウム・鉄・食物繊維・ビタミンCは食事摂取基準の15〜17歳男性）。1食の目安は1日の4分の1、たんぱく質は1食20g以上。栄養素：日本食品標準成分表2020年版（八訂）から引用（料理は材料から推定）。</div>
+      <div className="tiny muted" style={{ marginTop: 6 }}>目標は{plan?.ib ? "InBodyの段階と" : ""}体重{bw || 65}kgで計算（たんぱく質{T.p}g・炭水化物{T.c}g・脂質はエネルギーの20〜{T.fatpct[1]}%、カルシウム・鉄・食物繊維・ビタミンCは食事摂取基準の15〜17歳男性）。1食の目安は1日の4分の1、たんぱく質は1食20g以上。栄養素：日本食品標準成分表2020年版（八訂）から引用（料理は材料から推定）。</div>
     </div>
   );
 }
