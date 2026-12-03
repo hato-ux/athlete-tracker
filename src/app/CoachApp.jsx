@@ -6,6 +6,10 @@ import { go, back, RegisterSheet } from "./App.jsx";
 import { ConditionCharts, MealHistory } from "./Charts.jsx";
 import PhysicalView from "./Physical.jsx";
 import Compare from "./Compare.jsx";
+import LifeScoreCard, { lifeEval, GC } from "./LifeScore.jsx";
+import MealScore from "./MealScore.jsx";
+import AdviceCard from "./AdviceCard.jsx";
+import { bodyPlan } from "./advice.js";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -19,7 +23,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
     if (r) { setRows(r); setUpdated(new Date()); }
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
-  useEffect(() => { if (!phys && (sub === "cmp" || sub === "a")) fetchPhysical().then(setPhys); }, [sub, phys]);
+  useEffect(() => { if (!phys && (sub === "cmp" || sub === "a" || sub === "list")) fetchPhysical().then(setPhys); }, [sub, phys]);
   const byAthlete = useMemo(() => {
     const m = {}; (rows || []).forEach(r => (m[r.athlete_id] = m[r.athlete_id] || []).push(r)); return m;
   }, [rows]);
@@ -27,7 +31,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
   if (sub === "a") {
     const a = roster.find(x => x.id === route[2]);
     if (!a) return <div className="app"><Header title="選手が見つかりません" onBack={() => go("/c/list")} /></div>;
-    return <AthleteDetail athlete={a} tab={route[3] || "cond"} settings={settings} phys={phys} roster={roster} reload={reload} />;
+    return <AthleteDetail athlete={a} tab={route[3] || "eval"} settings={settings} phys={phys} roster={roster} reload={reload} />;
   }
   const tabs = [
     { id: "today", icon: "📋", label: "今日" },
@@ -42,7 +46,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
           right={<button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
-          sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} /> :
+          sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
           sub === "cmp" ? (phys ? <Compare roster={roster} rows={rows} phys={phys} settings={settings} /> : <Spinner />) :
           <Settings settings={settings} setSettings={setSettings} roster={roster} reload={reload} />}
       </div>
@@ -171,7 +175,7 @@ export function AlertRules() {
 }
 
 // ---------- 選手一覧 ----------
-function PlayerList({ roster, byAthlete, settings }) {
+function PlayerList({ roster, byAthlete, settings, phys }) {
   const [g, setG] = useState(() => { try { return JSON.parse(localStorage.getItem("kgf2_ctab")) ?? 1; } catch { return 1; } });
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("name");
@@ -183,12 +187,12 @@ function PlayerList({ roster, byAthlete, settings }) {
     const data = l.map(a => {
       const rs = byAthlete[a.id] || [];
       const t = rs.find(r => r.record_date === today && r.saved);
-      return { a, rs, t: t ? toRecord(t) : null, al: alertsFor(a, rs, today, settings), st: streak(rs, today), w: weeklyWeightChange(rs, today) };
+      return { a, rs, t: t ? toRecord(t) : null, al: alertsFor(a, rs, today, settings), st: streak(rs, today), w: weeklyWeightChange(rs, today), E: phys ? lifeEval(a, rs, phys, settings, today) : null };
     });
     const sev = d => Math.min(9, ...d.al.map(x => LV_ORDER[x.lv]));
-    data.sort((x, y) => sort === "alert" ? sev(x) - sev(y) : sort === "streak" ? y.st - x.st : x.a.name.localeCompare(y.a.name, "ja"));
+    data.sort((x, y) => sort === "alert" ? sev(x) - sev(y) : sort === "streak" ? y.st - x.st : sort === "life" ? (x.E?.total ?? 999) - (y.E?.total ?? 999) : x.a.name.localeCompare(y.a.name, "ja"));
     return data;
-  }, [roster, byAthlete, g, q, sort, today, settings]);
+  }, [roster, byAthlete, g, q, sort, today, settings, phys]);
   const count = gr => roster.filter(a => gradeOf(a) === gr).length;
   return (
     <div className="page">
@@ -196,11 +200,11 @@ function PlayerList({ roster, byAthlete, settings }) {
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <input className="input" placeholder="名前で探す" value={q} onChange={e => setQ(e.target.value)} />
         <select className="input" style={{ width: 130 }} value={sort} onChange={e => setSort(e.target.value)} aria-label="並び順">
-          <option value="name">名前順</option><option value="alert">要注意順</option><option value="streak">継続日数順</option>
+          <option value="name">名前順</option><option value="alert">要注意順</option><option value="streak">継続日数順</option><option value="life">評価の低い順</option>
         </select>
       </div>
       <div className="list">
-        {list.map(({ a, t, al, st, w }) => {
+        {list.map(({ a, t, al, st, w, E }) => {
           const top = al.filter(x => x.lv !== "info")[0];
           return (
             <button key={a.id} className="row-item" onClick={() => go(`/c/a/${a.id}`)}>
@@ -212,6 +216,7 @@ function PlayerList({ roster, byAthlete, settings }) {
               <span className="end">
                 {top && <span className="tag" style={{ background: LV_COLOR[top.lv] + "1f", color: LV_COLOR[top.lv] }}>{top.text}</span>}
                 {t?.throwingStatus && t.throwingStatus !== "game_ok" && <span className="tag" style={{ background: "#eee" }}>{THROW_MAP[t.throwingStatus]?.short}</span>}
+                {E && <span className="tag" style={{ background: GC[E.grade], color: "#fff" }}>{E.grade} {E.total}点</span>}
                 <span className="tag" style={{ background: "var(--soft)" }}>🔥{st}</span>
               </span>
             </button>
@@ -230,7 +235,7 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
   useEffect(() => { fetchAthleteRecords(athlete.id).then(setRows); }, [athlete.id]);
   const today = todayKey();
   const g = gradeOf(athlete);
-  const tabs = [["cond", "コンディション"], ["meal", "食事"], ["phys", "フィジカル"], ["note", "コメント"]];
+  const tabs = [["eval", "評価"], ["cond", "コンディション"], ["meal", "食事"], ["phys", "フィジカル"], ["note", "コメント"]];
   const al = rows ? alertsFor(athlete, rows, today, settings) : [];
   const t = rows?.find(r => r.record_date === today && r.saved);
   return (
@@ -243,6 +248,10 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
       </Header>
       {!rows ? <Spinner /> : (
         <div className="page">
+          {tab === "eval" && (phys ? <>
+            <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
+            <DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} />
+          </> : <Spinner />)}
           {tab === "cond" && <>
             <div className="card">
               <h2>{mdw(today)}<span className="aside">🔥 {streak(rows, today)}日連続</span></h2>
@@ -268,6 +277,36 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
       {edit && <RegisterSheet roster={roster} initial={athlete} onClose={() => setEdit(false)} onDone={async () => { await reload(); setEdit(false); }} />}
     </div>
   );
+}
+
+// 日ごとの食事の評価とアドバイス（選手画面と同じもの）
+function DayEval({ athlete, rows, phys, settings }) {
+  const today = todayKey();
+  const days = rows.filter(r => r.saved && r.record_date >= addDays(today, -20)).map(r => r.record_date).sort().reverse();
+  const [d, setD] = useState(days[0]);
+  if (!days.length) return <div className="card"><h2>🍽 日ごとの食事の評価</h2><div className="small muted">直近3週間の記録がありません。</div></div>;
+  const cur = days.includes(d) ? d : days[0];
+  const rec = toRecord(rows.find(r => r.record_date === cur));
+  const plan = bodyPlan(athlete, phys, settings, pos(rec.weight));
+  const target = plan.kcal || kcalTarget(athlete, settings);
+  const from7 = addDays(cur, -6);
+  const k7 = rows.filter(r => r.saved && r.record_date >= from7 && r.record_date <= cur).map(r => recKcal(toRecord(r))).filter(v => v > 0);
+  const avg7 = k7.length ? avg(k7) : null;
+  return <>
+    <div className="card">
+      <h2>🍽 日ごとの食事の評価<span className="aside">選手に表示されている内容</span></h2>
+      <div className="chips">{days.map(x => <button key={x} className={"chip" + (x === cur ? " on" : "")} style={x === cur ? { background: "var(--green)", color: "#fff" } : null} onClick={() => setD(x)}>{mdw(x)}</button>)}</div>
+      <div className="stats s4" style={{ marginTop: 10 }}>
+        <Stat label="体重" value={pos(rec.weight)} unit="kg" />
+        <Stat label="睡眠" value={pos(rec.sleep)} unit="h" sub={rec.bed && rec.wake ? `${rec.bed}→${rec.wake}` : ""} />
+        <Stat label="体調" value={FATIGUE[rec.fatigue]?.label} />
+        <Stat label="摂取" value={recKcal(rec)} unit="kcal" digits={0} sub={`${eatCount(rec)}食`} />
+      </div>
+      <MealScore meals={rec.meals} snacks={rec.snacks} kcalTarget={target} bw={plan.bw} goal={athlete.goal || "bulk"} plan={plan} />
+      {rec.memo && <div className="small" style={{ marginTop: 8 }}>💬 {rec.memo}</div>}
+    </div>
+    <AdviceCard rec={rec} meals={rec.meals} snacks={rec.snacks} plan={plan} settings={settings} avg7={avg7} />
+  </>;
 }
 
 function CommentBox({ athlete, reload }) {

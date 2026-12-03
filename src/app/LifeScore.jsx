@@ -120,7 +120,7 @@ export function lifeEval(athlete, rows, phys, settings, today = todayKey()) {
   return { total, grade, parts, tips: tips.slice(0, 3).map(x => x.t), summary, nd, period };
 }
 
-const GC = { S: "#1e9e5a", A: "#6aa84f", B: "#d4a20f", C: "#e07b1f", D: "#d63a2f" };
+export const GC = { S: "#1e9e5a", A: "#6aa84f", B: "#d4a20f", C: "#e07b1f", D: "#d63a2f" };
 export default function LifeScoreCard({ athlete, rows, phys, settings }) {
   const [open, setOpen] = useState(true);
   const E = useMemo(() => lifeEval(athlete, rows, phys, settings), [athlete, rows, phys, settings]);
