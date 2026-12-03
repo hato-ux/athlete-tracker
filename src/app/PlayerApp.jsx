@@ -7,6 +7,7 @@ import RecordForm from "./RecordForm.jsx";
 import { ConditionCharts } from "./Charts.jsx";
 import PhysicalView from "./Physical.jsx";
 import NotifyCard from "./Notify.jsx";
+import LifeScoreCard from "./LifeScore.jsx";
 
 export default function PlayerApp({ athlete, settings, route }) {
   const tab = route[2] || "home";
@@ -15,7 +16,7 @@ export default function PlayerApp({ athlete, settings, route }) {
   const [phys, setPhys] = useState(null);
   const load = useCallback(() => fetchAthleteRecords(athlete.id).then(setRows), [athlete.id]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (tab === "phys" && !phys) fetchPhysical().then(setPhys); }, [tab, phys]);
+  useEffect(() => { if (!phys) fetchPhysical().then(setPhys); }, [phys]);
 
   const onSaved = row => {
     setRows(rs => [...(rs || []).filter(r => r.record_date !== row.record_date), row].sort((a, b) => (a.record_date < b.record_date ? -1 : 1)));
@@ -37,14 +38,14 @@ export default function PlayerApp({ athlete, settings, route }) {
           tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => go(`/p/${athlete.id}/rec/${d}`)} /> :
           tab === "data" ? <div className="page"><ConditionCharts athlete={athlete} rows={rows} settings={settings} /></div> :
           tab === "phys" ? <div className="page">{phys ? <PhysicalView athlete={athlete} phys={phys} /> : <Spinner />}</div> :
-          <PlayerHome athlete={athlete} rows={rows} settings={settings} />}
+          <PlayerHome athlete={athlete} rows={rows} settings={settings} phys={phys} />}
       </div>
       {tab !== "rec" && <TabBar items={tabs} value={tab} onChange={t => go(`/p/${athlete.id}${t === "home" ? "" : "/" + t}`)} />}
     </>
   );
 }
 
-function PlayerHome({ athlete, rows, settings }) {
+function PlayerHome({ athlete, rows, settings, phys }) {
   const today = todayKey();
   const m = byDate(rows);
   const t = m[today]?.saved ? toRecord(m[today]) : null;
@@ -92,6 +93,8 @@ function PlayerHome({ athlete, rows, settings }) {
           )}
         </div>
       )}
+
+      <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
 
       <NotifyCard athlete={athlete} />
 
