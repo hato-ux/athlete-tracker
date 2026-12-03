@@ -1,6 +1,6 @@
 // 食事：朝・昼・夜・補食の4つに、食べたものを打ち込むだけ。リストと照らしてカロリーを自動計算。
 import { useState } from "react";
-import { parseMeal } from "./foodText.js";
+import { rebuildMeal, parseMeal } from "./foodText.js";
 
 export const ROWS = [
   { id: "morning", label: "朝", ph: "例：ご飯大盛、目玉焼き、味噌汁、牛乳" },
@@ -11,17 +11,14 @@ export const ROWS = [
 
 // 1つの食事（打ち込んだ文章・選び直し・手入力kcal）→ 保存する形
 export function buildMeal(m, text, pick, manual) {
-  const parsed = parseMeal(text, pick, manual);
-  const items = parsed.map(p => ({ name: p.name, unit: p.unit, kcal: p.kcal, ...(p.unknown ? { unknown: true } : {}) }));
-  const k = items.reduce((t, i) => t + (i.kcal || 0), 0);
-  return { ...(m || {}), menuText: text, pick, manual, items, kcal: items.length ? String(k) : "", note: items.map(i => `${i.name} ${i.kcal}kcal`).join(" / ") };
+  return rebuildMeal({ ...(m || {}), menuText: text, pick, manual, items: [], kcal: "", note: "" });
 }
 
 function Row({ row, meal, text, onText, onPick, onManual, isProtein }) {
   const [open, setOpen] = useState(null);
   const parsed = meal?.menuText != null ? parseMeal(meal.menuText, meal.pick, meal.manual) : (meal?.items || []).map(i => ({ ...i, key: i.name, cands: [] }));
   const k = parsed.reduce((t, p) => t + (p.kcal || 0), 0);
-  const prot = parsed.some(p => !p.unknown && isProtein(p.name.replace(/×[\d.]+$/, "")));
+  const prot = parsed.some(p => !p.unknown && isProtein(p.base || p.name.replace(/×[\d.]+$/, "")));
   return (
     <div className={"mt" + (parsed.length ? " on" : "")}>
       <div className="mt-h">

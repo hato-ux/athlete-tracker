@@ -1,4 +1,5 @@
 // 計算・判定のロジック（画面から切り離してまとめる）
+import { rebuildMeal } from "./foodText.js";
 
 // ---------- 日付 ----------
 export const pad2 = n => String(n).padStart(2, "0");
@@ -81,8 +82,8 @@ export function toRecord(row) {
     sleep: row.sleep != null ? String(row.sleep) : (base.sleep || ""),
     fatigue: row.fatigue != null ? row.fatigue : (base.fatigue ?? 2),
     stamina: row.stamina != null ? row.stamina : (base.stamina ?? 50),
-    meals: { morning: bm.morning || emptyMeal(), lunch: bm.lunch || emptyMeal(), dinner: bm.dinner || emptyMeal() },
-    snacks: row.snacks || base.snacks || [],
+    meals: { morning: rebuildMeal(bm.morning) || emptyMeal(), lunch: rebuildMeal(bm.lunch) || emptyMeal(), dinner: rebuildMeal(bm.dinner) || emptyMeal() },
+    snacks: (row.snacks || base.snacks || []).map(rebuildMeal),
     pain: row.pain || base.pain || [],
     throwingStatus: row.throwing_status || base.throwingStatus || "",
     memo: row.memo || base.memo || "",

@@ -137,7 +137,7 @@ function contentAdvice(meals, snacks, plan, t, good) {
   mealsL.forEach(([k, l]) => {
     const it = itemsOf(meals?.[k]); if (!it.length) return;
     const n = sumNut(it);
-    const staple = it.some(i => BY[base(i.name)]?.cat === "主食") || n.c >= 50;
+    const staple = it.some(i => BY[base(i.base || i.name)]?.cat === "主食") || n.c >= 50;
     const miss = [];
     if (!staple) miss.push("主食");
     if (n.p < 20) miss.push(`たんぱく質（${Math.round(n.p)}g）`);
@@ -151,12 +151,12 @@ function contentAdvice(meals, snacks, plan, t, good) {
   const friedK = fried.reduce((a, i) => a + (parseFloat(i.kcal) || 0), 0);
   if (fried.length >= (cut ? 1 : 2) || friedK > t.kcal * 0.25) {
     const sw = [...new Set(fried.map(i => (SWAP.find(([re]) => re.test(i.name)) || [])[1]).filter(Boolean))].slice(0, 2);
-    out.push({ w: cut ? 90 : 55, pen: cut ? 5 : 3, t: `揚げ物が${fried.length}品（${[...new Set(fried.map(i => base(i.name)))].slice(0, 3).join("・")}）。${cut ? "体脂肪を落とす段階なので1日1品までに。" : "1日1品までが目安。"}${sw.length ? "置きかえ例：" + sw.join("、") + "。" : "焼く・蒸す・煮る料理に替えよう。"}` });
+    out.push({ w: cut ? 90 : 55, pen: cut ? 5 : 3, t: `揚げ物が${fried.length}品（${[...new Set(fried.map(i => base(i.base || i.name)))].slice(0, 3).join("・")}）。${cut ? "体脂肪を落とす段階なので1日1品までに。" : "1日1品までが目安。"}${sw.length ? "置きかえ例：" + sw.join("、") + "。" : "焼く・蒸す・煮る料理に替えよう。"}` });
   } else if (all.length) good.push("揚げ物少なめ ✓");
   // ③ お菓子・甘い飲み物
-  const sweets = all.filter(i => isSweet(base(i.name)));
+  const sweets = all.filter(i => isSweet(base(i.base || i.name)));
   const sweetK = sweets.reduce((a, i) => a + (parseFloat(i.kcal) || 0), 0);
-  if (sweetK >= (cut ? 150 : 300)) out.push({ w: cut ? 85 : 60, pen: cut ? 5 : 3, t: `お菓子・甘い飲み物で${Math.round(sweetK)}kcal（${[...new Set(sweets.map(i => base(i.name)))].slice(0, 3).join("・")}）。同じカロリーなら、おにぎり・パン・牛乳・ヨーグルト・バナナに替えると、たんぱく質や炭水化物もとれます。` });
+  if (sweetK >= (cut ? 150 : 300)) out.push({ w: cut ? 85 : 60, pen: cut ? 5 : 3, t: `お菓子・甘い飲み物で${Math.round(sweetK)}kcal（${[...new Set(sweets.map(i => base(i.base || i.name)))].slice(0, 3).join("・")}）。同じカロリーなら、おにぎり・パン・牛乳・ヨーグルト・バナナに替えると、たんぱく質や炭水化物もとれます。` });
   // ④ 補食の中身
   const snack = (snacks || []).flatMap(itemsOf);
   if (!snack.length) out.push({ w: 50, t: "補食がありません。練習前におにぎり1〜2個、練習後すぐに牛乳かプロテイン＋おにぎりを。練習後30分以内が体づくりのチャンスです。" });
@@ -165,9 +165,9 @@ function contentAdvice(meals, snacks, plan, t, good) {
   const mp = itemsOf(meals?.morning).length ? sumNut(itemsOf(meals.morning)).p : null;
   if (mp != null && mp < 20 && !lack.some(x => x.startsWith("朝"))) out.push({ w: 55, t: `朝のたんぱく質が${Math.round(mp)}g。朝は少なくなりがちです。卵2個＋牛乳1杯で約20g足せます。` });
   // ⑥ 乳製品・果物
-  const dairy = all.some(i => BY[base(i.name)]?.cat === "乳製品" || /牛乳|ヨーグルト|チーズ/.test(i.name));
+  const dairy = all.some(i => BY[base(i.base || i.name)]?.cat === "乳製品" || /牛乳|ヨーグルト|チーズ/.test(i.name));
   if (!dairy) out.push({ w: 40, t: "牛乳・ヨーグルトがありません。骨を強くするカルシウムとたんぱく質がとれるので、1日2回（朝と練習後）を習慣に。" });
-  const fruit = all.some(i => BY[base(i.name)]?.cat === "果物" || /バナナ|オレンジジュース/.test(i.name));
+  const fruit = all.some(i => BY[base(i.base || i.name)]?.cat === "果物" || /バナナ|オレンジジュース/.test(i.name));
   if (!fruit && t.vc < 60) out.push({ w: 30, t: "果物がありません。バナナ・みかん・キウイを1日1回。ビタミンCは鉄の吸収も助けます。" });
   // ⑦ 体脂肪が高い選手：脂質の多い肉
   if (cut && all.some(i => /バラ|カルビ|角煮|ベーコン|ウインナー|ソーセージ|サーロイン|リブロース/.test(i.name))) out.push({ w: 65, pen: 2, t: "脂の多い肉（バラ・カルビ・ベーコン・ウインナー）が入っています。鶏むね・ささみ・豚ヒレ・牛もも・魚にすると、同じたんぱく質で脂質を大きく減らせます。" });
@@ -205,7 +205,7 @@ function improvePlan(meals, snacks, plan, t) {
   const base = n => String(n).replace(/×[\d.]+$/, "");
   const short = t.kcal < plan.kcal * 0.9;
   const lines = []; const after = [];
-  let dairyAdded = [...["morning", "lunch", "dinner"].flatMap(k => itemsOf(meals?.[k])), ...(snacks || []).flatMap(itemsOf)].some(i => /牛乳|ヨーグルト|チーズ/.test(i.name) || BY[base(i.name)]?.cat === "乳製品");
+  let dairyAdded = [...["morning", "lunch", "dinner"].flatMap(k => itemsOf(meals?.[k])), ...(snacks || []).flatMap(itemsOf)].some(i => /牛乳|ヨーグルト|チーズ/.test(i.name) || BY[base(i.base || i.name)]?.cat === "乳製品");
   const mp = Math.max(20, Math.round(plan.p / 4));
   [["morning", "朝"], ["lunch", "昼"], ["dinner", "夜"]].forEach(([k, l]) => {
     const now = itemsOf(meals?.[k]);
@@ -218,12 +218,12 @@ function improvePlan(meals, snacks, plan, t) {
     // 揚げ物・お菓子の置きかえ
     let friedLeft = cut ? 0 : 1;
     list = list.map(i => {
-      if (FRIED.test(i.name)) { if (friedLeft > 0) { friedLeft--; return i; } const sw = swapFor(i.name, cut); if (sw) { chg.push(`${base(i.name)} → ${sw.name}`); return sw; } }
-      if (isSweet(base(i.name))) { chg.push(`${base(i.name)} → ${/ジュース|コーラ|サイダー|エナジー|モンスター|レッドブル/.test(i.name) ? "お茶か牛乳" : "おにぎり"}`); return /ジュース|コーラ|サイダー|エナジー|モンスター|レッドブル/.test(i.name) ? (dairyAdded ? null : (dairyAdded = true, it("牛乳"))) : it("おにぎり（シャケ）"); }
+      if (FRIED.test(i.name)) { if (friedLeft > 0) { friedLeft--; return i; } const sw = swapFor(i.name, cut); if (sw) { chg.push(`${base(i.base || i.name)} → ${sw.name}`); return sw; } }
+      if (isSweet(base(i.base || i.name))) { chg.push(`${base(i.base || i.name)} → ${/ジュース|コーラ|サイダー|エナジー|モンスター|レッドブル/.test(i.name) ? "お茶か牛乳" : "おにぎり"}`); return /ジュース|コーラ|サイダー|エナジー|モンスター|レッドブル/.test(i.name) ? (dairyAdded ? null : (dairyAdded = true, it("牛乳"))) : it("おにぎり（シャケ）"); }
       return i;
     }).filter(Boolean);
     let n = sumNut(list);
-    const hasStaple = list.some(i => BY[base(i.name)]?.cat === "主食");
+    const hasStaple = list.some(i => BY[base(i.base || i.name)]?.cat === "主食");
     if (!hasStaple) { const a = it("ご飯（大盛）"); list.push(a); chg.push("＋ご飯大盛"); }
     else if (short && !list.some(i => /大盛|特盛/.test(i.name))) { chg.push("ご飯を大盛かおかわりに（約+250kcal）"); list.push(it("ご飯（白米）")); }
     n = sumNut(list);
@@ -235,14 +235,14 @@ function improvePlan(meals, snacks, plan, t) {
     n = sumNut(list);
     if (n.fib < 3) { const a = it(k === "morning" ? "味噌汁" : "野菜サラダ"); list.push(a); chg.push("＋" + a.name); }
     if (!dairyAdded && k === "morning") { list.push(it("牛乳")); chg.push("＋牛乳"); dairyAdded = true; }
-    lines.push({ l, now: [...new Set(now.map(i => base(i.name)))].slice(0, 4).join("・"), chg });
+    lines.push({ l, now: [...new Set(now.map(i => base(i.base || i.name)))].slice(0, 4).join("・"), chg });
     after.push(...list);
   });
   // 補食
   const snackNow = (snacks || []).flatMap(itemsOf);
-  let snackList = snackNow.filter(i => !isSweet(base(i.name)) && !FRIED.test(i.name));
+  let snackList = snackNow.filter(i => !isSweet(base(i.base || i.name)) && !FRIED.test(i.name));
   const schg = [];
-  snackNow.filter(i => isSweet(base(i.name)) || FRIED.test(i.name)).forEach(i => schg.push(`${base(i.name)} → おにぎり・牛乳`));
+  snackNow.filter(i => isSweet(base(i.base || i.name)) || FRIED.test(i.name)).forEach(i => schg.push(`${base(i.base || i.name)} → おにぎり・牛乳`));
   const sk = snackList.reduce((a, i) => a + (parseFloat(i.kcal) || 0), 0);
   if (sk < 600) {
     const add = [it("おにぎり（シャケ）", 2), it("牛乳"), it("バナナ（1本）")].filter(Boolean);
@@ -250,7 +250,7 @@ function improvePlan(meals, snacks, plan, t) {
     schg.push("練習前：おにぎり2個／練習後すぐ：牛乳＋バナナ");
   }
   if (cut || t.p < plan.p * 0.85) { const pr = it("ヨーグルト（加糖）"); if (pr) { snackList.push(pr); schg.push("寝る前：ヨーグルト"); } }
-  lines.push({ l: "補食", now: snackNow.length ? [...new Set(snackNow.map(i => base(i.name)))].slice(0, 4).join("・") : "なし", chg: schg });
+  lines.push({ l: "補食", now: snackNow.length ? [...new Set(snackNow.map(i => base(i.base || i.name)))].slice(0, 4).join("・") : "なし", chg: schg });
   after.push(...snackList);
   const a = sumNut(after);
   return { lines: lines.filter(x => x.chg.length), kcal: Math.round(a.kcal), p: Math.round(a.p), fatpct: Math.round(a.fatpct), dk: Math.round(a.kcal - t.kcal), dp: Math.round(a.p - t.p) };

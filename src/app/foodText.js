@@ -26,25 +26,29 @@ const ALIAS = {
   "ゼリー": "inゼリー エネルギー（ウイダー）", "ウイダー": "inゼリー エネルギー（ウイダー）", "サラダチキン": "サラダチキン（プレーン）",
   "肉": "肉野菜炒め", "鶏肉": "鶏もも肉（皮あり）", "チキン": "鶏の照り焼き", "お菓子": "ポテトチップス", "ポテト": "フライドポテト", "フライドポテト": "フライドポテト", "弁当": "コンビニ 幕の内弁当", "コンビニ弁当": "コンビニ 幕の内弁当", "定食": "焼き魚定食", "ジュース": "オレンジジュース",
 };
+// 「鮭おにぎり」「おにぎり鮭」のような言い方
+const ONIGIRI = { "シャケ": ["鮭", "しゃけ", "さけ", "シャケ"], "梅": ["梅", "うめ"], "ツナマヨ": ["ツナマヨ", "ツナ", "つな"], "昆布": ["昆布", "こんぶ"], "明太子": ["明太子", "めんたいこ", "明太"], "唐揚げ": ["唐揚げ", "からあげ"] };
+for (const [k, ws] of Object.entries(ONIGIRI)) for (const w of ws) { ALIAS[w + "おにぎり"] = `おにぎり（${k}）`; ALIAS["おにぎり" + w] = `おにぎり（${k}）`; }
+Object.assign(ALIAS, { "揚げ豆腐": "厚揚げ", "あげどうふ": "厚揚げ", "焼肉丼": "焼き肉丼", "焼き肉丼": "焼き肉丼", "焼肉炒め": "肉野菜炒め", "焼き肉炒め": "肉野菜炒め", "からあげ": "唐揚げ（3個）" });
 const ALIAS_N = Object.fromEntries(Object.entries(ALIAS).filter(([, v]) => BY_NAME[v]).map(([k, v]) => [norm(k), v]));
 
 // ご飯の量の言い方
 const RICE = [[/(特盛|とくもり)/, "ご飯（特盛）"], [/(大盛|おおもり|大もり)/, "ご飯（大盛）"], [/(小盛|少なめ|すくなめ|こもり)/, "ご飯（小盛）"]];
 const RICE_WORD = /(ご飯|ごはん|白米|ライス|米|めし)/;
 
-const NUM = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "半": 0.5 };
+const NUM = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "半": 0.5 };
 // 量を取り出す：「2個」「×2」「2杯」「おかわり」「半分」
 function takeQty(t) {
-  let q = 1, s = t;
+  let q = 1, s = t, cnt = false;
   const m = s.match(/(?:[x×*]\s*(\d+(?:\.\d+)?))\s*$/) || s.match(/(\d+(?:\.\d+)?)\s*(?:個|杯|枚|本|皿|切れ|切|パック|袋|缶|貫|人前|膳|つ|玉|ぱい|はい)?\s*$/);
-  if (m) { q = parseFloat(m[1]); s = s.slice(0, m.index); }
+  if (m) { q = parseFloat(m[1]); cnt = /[個つ]\s*$/.test(m[0]); s = s.slice(0, m.index); }
   else {
-    const k = s.match(/([一二三四五])\s*(?:個|杯|枚|本|皿|切れ|パック|袋|缶|貫|人前|膳|つ|玉)\s*$/);
-    if (k) { q = NUM[k[1]]; s = s.slice(0, k.index); }
+    const k = s.match(/([一二三四五六七八九十])\s*(?:個|杯|枚|本|皿|切れ|パック|袋|缶|貫|人前|膳|つ|玉)\s*$/);
+    if (k) { q = NUM[k[1]]; cnt = /[個つ]\s*$/.test(k[0]); s = s.slice(0, k.index); }
   }
   if (/半分|はんぶん/.test(s)) { q *= 0.5; s = s.replace(/半分|はんぶん/, ""); }
   if (/おかわり|お代わり/.test(s)) { q = Math.max(q, 2); s = s.replace(/おかわり|お代わり/, ""); }
-  return { q: q > 0 && q < 20 ? q : 1, s: s.trim() };
+  return { q: q > 0 && q < 20 ? q : 1, s: s.trim(), cnt };
 }
 
 function bigrams(s) { const o = new Set(); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); if (s.length === 1) o.add(s); return o; }
@@ -52,11 +56,13 @@ function similar(t, n) { if (!t) return []; const A = bigrams(t); return DB.map(
 
 // 1語を食品に
 export function matchFood(raw) {
-  const { q, s } = takeQty(raw);
+  let { q, s, cnt } = takeQty(raw);
   const t = norm(s);
   if (!t) return null;
   let f = null;
-  if (RICE_WORD.test(s)) { const r = RICE.find(([re]) => re.test(s)); if (r) f = BY_NAME[r[1]]; }
+  // ご飯だけ＋量の言葉（「ご飯大盛り」「とくもりごはん」）のときだけご飯の量にする
+  const riceOnly = norm(s.replace(/(特盛|とくもり|大盛|おおもり|大もり|小盛|少なめ|すくなめ|こもり|並盛|り)/g, ""));
+  if (RICE_WORD.test(s) && ["ご飯", "ごはん", "白米", "ライス", "米", "めし"].map(norm).includes(riceOnly)) { const r = RICE.find(([re]) => re.test(s)); if (r) f = BY_NAME[r[1]]; }
   if (!f && ALIAS_N[t]) f = BY_NAME[ALIAS_N[t]];
   // 「カレー大盛」「牛丼特盛」など：量の言葉つきの名前を探す
   const sz = s.match(/(特盛|大盛|並盛|並|小盛)/);
@@ -67,6 +73,9 @@ export function matchFood(raw) {
     if (c.length) f = c.sort((a, b) => a.n.length - b.n.length)[0];
   }
   if (!f) f = DB.find(x => x.key === t) || DB.find(x => x.core === t);
+  const exact = !!f;
+  // 「唐揚げ2個」「餃子3個」：1人前がN個の料理は個数で割る
+  const perN = f => { const m = (f.n + " " + (f.unit || "")).match(/(\d+)個/); return m ? parseInt(m[1]) : 1; };
   if (!f) { const c = DB.filter(x => x.key.startsWith(t)); if (c.length) f = c.sort((a, b) => a.n.length - b.n.length)[0]; }
   if (!f) { const c = DB.filter(x => x.key.includes(t)); if (c.length) f = c.sort((a, b) => a.n.length - b.n.length)[0]; }
   if (!f && t.length >= 2) { const c = DB.filter(x => x.core.length >= 3 && t.includes(x.core)); if (c.length) f = c.sort((a, b) => b.core.length - a.core.length)[0]; }
@@ -74,23 +83,75 @@ export function matchFood(raw) {
   const pool = [...DB.filter(x => x.key.includes(t) || (x.core.length >= 3 && t.includes(x.core))), ...similar(t, 6)];
   const seen = new Set(f ? [f.n] : []); const cands = [];
   for (const x of pool) { if (!seen.has(x.n)) { seen.add(x.n); cands.push(x.n); } if (cands.length >= 5) break; }
-  return { raw: raw.trim(), q, food: f ? (BY_NAME[f.n] || f) : null, cands };
+  let pieces = 0;
+  if (f && cnt) { const n = perN(BY_NAME[f.n] || f); if (n > 1) { pieces = q; q = Math.round(q / n * 100) / 100; } }
+  return { raw: raw.trim(), q, pieces, food: f ? (BY_NAME[f.n] || f) : null, cands, exact };
 }
 
 export const splitText = text => String(text || "").split(/[、,，\n\/／+＋]|\s{1,}|　/).map(s => s.trim()).filter(Boolean);
 
+// スペースなしで続けて書いたもの（例「唐揚げ2個ハンバーグご飯大盛り」）を品目ごとに分ける
+const TERMS = new Set([...Object.keys(ALIAS_N), ...DB.map(x => x.key), ...DB.filter(x => x.core.length >= 2).map(x => x.core)]);
+const QTY_AFTER = /^\s*(?:[x×*]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:個|杯|枚|本|皿|切れ|切|パック|袋|缶|貫|人前|膳|つ|玉)?|[一二三四五六七八九十]\s*(?:個|杯|枚|本|皿|切れ|パック|袋|缶|貫|人前|膳|つ|玉)|半分|はんぶん)/;
+const SIZE_AFTER = /^\s*(?:特盛り?|とくもり|大盛り?|おおもり|大もり|小盛り?|こもり|少なめ|すくなめ|並盛り?|おかわり|お代わり)/;
+export function segment(w) {
+  const s = String(w).normalize("NFKC"), out = [];
+  let i = 0, junk = "";
+  const flush = () => { if (norm(junk).length >= 2) out.push({ w: junk.trim(), unknown: true }); junk = ""; };
+  while (i < s.length) {
+    let L = 0;
+    for (let l = Math.min(14, s.length - i); l >= 1; l--) { const t = norm(s.slice(i, i + l)); if (t && TERMS.has(t) && (t.length >= 2 || l === s.length - i)) { L = l; break; } }
+    if (!L) { junk += s[i]; i++; continue; }
+    flush();
+    let piece = s.slice(i, i + L); i += L;
+    if (/盛$/.test(piece) && s[i] === "り") { piece += "り"; i++; }
+    for (let k = 0; k < 2; k++) { const m = s.slice(i).match(SIZE_AFTER) || s.slice(i).match(QTY_AFTER); if (m && m[0].trim()) { piece += m[0]; i += m[0].length; } }
+    out.push({ w: piece.trim() });
+  }
+  flush();
+  return out;
+}
+function words(text) {
+  const out = [];
+  for (const w of splitText(text)) {
+    if (IGNORE.has(norm(w))) continue;
+    const m = matchFood(w);
+    if (m && m.food && m.exact) { out.push(w); continue; }
+    // 見つからない語、または長い語（6文字以上）で2品以上がはっきり読めるときだけ分ける
+    const found = !!(m && m.food);
+    if (norm(w).length >= (found ? 6 : 3)) {
+      const seg = segment(w).filter(x => !IGNORE.has(norm(x.w)));
+      const hit = seg.filter(x => !x.unknown && matchFood(x.w)?.exact);
+      if (hit.length >= 2 || (!found && hit.length >= 1)) { seg.forEach(x => out.push(x.unknown ? { w: x.w, unknown: true } : x.w)); continue; }
+    }
+    out.push(w);
+  }
+  return out;
+}
+
 // 文章 → 品目（pick：選び直した食品、manual：自分で入れたkcal）
-const IGNORE = new Set(["マック", "マクド", "マクドナルド", "コンビニ", "セブン", "ファミマ", "ローソン", "吉野家", "すき家", "松屋", "と", "あと", "など"].map(norm));
+const IGNORE = new Set(["水", "お水", "みず", "お茶", "おちゃ", "麦茶", "むぎちゃ", "マック", "マクド", "マクドナルド", "コンビニ", "セブン", "ファミマ", "ローソン", "吉野家", "すき家", "松屋", "と", "あと", "など"].map(norm));
 export function parseMeal(text, pick = {}, manual = {}) {
-  return splitText(text).filter(w => !IGNORE.has(norm(w))).map(w => {
+  return words(text).map(w0 => {
+    const w = typeof w0 === "string" ? w0 : w0.w;
     const m = matchFood(w); if (!m) return null;
+    if (typeof w0 !== "string" && w0.unknown) { m.food = null; }
     const key = norm(w);
     const chosen = pick[key] && BY_NAME[pick[key]] ? BY_NAME[pick[key]] : m.food;
     if (chosen) {
       const k = Math.round(chosen.k * m.q);
-      return { name: m.q !== 1 ? `${chosen.n}×${m.q}` : chosen.n, unit: chosen.unit, kcal: k, key, raw: m.raw, cands: m.cands.filter(c => c !== chosen.n), base: chosen.n };
+      return { name: m.pieces ? `${chosen.n.replace(/（\d+個）/, "")}（${m.pieces}個）` : m.q !== 1 ? `${chosen.n}×${m.q}` : chosen.n, unit: chosen.unit, kcal: k, key, raw: m.raw, cands: m.cands.filter(c => c !== chosen.n), base: chosen.n };
     }
     const mk = parseInt(manual[key]);
     return { name: m.raw, unit: "", kcal: mk > 0 ? mk : 0, key, raw: m.raw, cands: m.cands, unknown: !(mk > 0) };
   }).filter(Boolean);
+}
+
+// 打ち込んだ文章から品目を作り直す（読み取りが良くなったら、前に入れた記録にも反映される）
+export function rebuildMeal(m) {
+  if (!m || typeof m.menuText !== "string" || !m.menuText.trim() || !("manual" in m || "pick" in m)) return m;
+  const parsed = parseMeal(m.menuText, m.pick || {}, m.manual || {});
+  const items = parsed.map(p => ({ name: p.name, unit: p.unit, kcal: p.kcal, ...(p.base && p.base !== p.name ? { base: p.base } : {}), ...(p.unknown ? { unknown: true } : {}) }));
+  const k = items.reduce((t, i) => t + (i.kcal || 0), 0);
+  return { ...m, items, kcal: items.length ? String(k) : "", note: items.map(i => `${i.name} ${i.kcal}kcal`).join(" / ") };
 }

@@ -17,7 +17,7 @@ export const NUTS = [
 // 1品の栄養。量は記録されたkcalに比例させる（「×2」や手入力のkcalもそのまま反映）
 export function itemNut(it) {
   const raw = String(it.name || "");
-  const f = BY[raw.replace(/×[\d.]+$/, "")];
+  const f = BY[it.base] || BY[raw.replace(/×[\d.]+$/, "")];
   const kcal = parseFloat(it.kcal) || 0;
   if (!f || f.p == null) return { kcal, p: 0, f: 0, c: 0, fib: 0, ca: 0, fe: 0, vc: 0, unknown: kcal > 0 };
   const r = f.k ? kcal / f.k : 1;
