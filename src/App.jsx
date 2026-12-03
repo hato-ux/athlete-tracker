@@ -39,6 +39,64 @@ async function sbFetch(path, opts={}) {
   return text ? JSON.parse(text) : [];
 }
 
+// --- InBody: 体力測定アプリ（phys_inbody）の最新データを取り込む ----
+// data配列の並び: 身長cm,体重,除脂肪量,筋肉量,右脚,左脚,体脂肪量,体脂肪率,右腕,左腕,体幹,体水分量,タンパク質量,ミネラル量
+const IB_CACHE_KEY = "bb_inbody_live";
+function mergeLiveInbody(rows, fullmap) {
+  if (!Array.isArray(rows) || !rows.length) return false;
+  const r3 = x => Math.round(x * 1000) / 1000;
+  const pidToName = {};
+  Object.entries(fullmap || {}).forEach(([name, pid]) => { pidToName[pid] = name; });
+  // 対応表にない選手は、名簿のフルネームを「名字で始まる・1人だけ」の条件で探す
+  const knownNames = [...new Set([...Object.keys(INBODY_DATA.athletes), ...getRoster().map(a => a.name)])];
+  const nameOf = pid => {
+    if (pidToName[pid]) return pidToName[pid];
+    const sur = pid.slice(2);
+    const hit = knownNames.filter(n => n.replace(/\s/g, "").startsWith(sur));
+    return hit.length === 1 ? hit[0] : null;
+  };
+  const byName = {};
+  rows.forEach(({ date, pid, data: a }) => {
+    const name = nameOf(pid);
+    if (!name || !Array.isArray(a) || a.length < 14 || a[1] == null) return;
+    const h = a[0] / 100, ffm = a[2];
+    (byName[name] = byName[name] || { grade: +pid[0] || null, ms: {} }).ms[date] = {
+      "date": date, "身長(m)": r3(h), "体重(kg)": a[1], "除脂肪量(kg)": ffm, "筋肉量(kg)": a[3],
+      "体水分量(L)": a[11], "タンパク質量(kg)": a[12], "ミネラル量(kg)": a[13],
+      "体脂肪量(kg)": a[6], "体脂肪率(%)": a[7],
+      "身長あたり除脂肪体重(kg/m)": h ? r3(ffm / h) : null, "除脂肪指数(FFMI)": h ? r3(ffm / h / h) : null,
+      "右腕(kg)": a[8], "左腕(kg)": a[9], "体幹(kg)": a[10], "右脚(kg)": a[4], "左脚(kg)": a[5],
+    };
+  });
+  const dates = new Set(INBODY_DATA.dates);
+  Object.entries(byName).forEach(([name, { grade, ms }]) => {
+    const cur = INBODY_DATA.athletes[name] || { name, grade, std: {}, measurements: [] };
+    const merged = {};
+    cur.measurements.forEach(m => { merged[m.date] = m; });
+    Object.assign(merged, ms); // 同じ日付は体力測定アプリ側を優先
+    cur.measurements = Object.values(merged).sort((x, y) => (x.date < y.date ? -1 : 1));
+    cur.grade = grade || cur.grade;
+    cur.measurements.forEach(m => dates.add(m.date));
+    INBODY_DATA.athletes[name] = cur;
+  });
+  INBODY_DATA.dates = [...dates].sort();
+  return true;
+}
+// 前回取り込んだ分を起動直後に反映（オフラインでも最新に近い表示）
+try { const c = JSON.parse(localStorage.getItem(IB_CACHE_KEY) || "null"); if (c) mergeLiveInbody(c.rows, c.fullmap); } catch {}
+async function loadLiveInbody() {
+  try {
+    const [rows, meta] = await Promise.all([
+      sbFetch("phys_inbody?select=date,pid,data"),
+      sbFetch("phys_meta?app=eq.inbody&key=eq.fullmap&select=data"),
+    ]);
+    const fullmap = meta?.[0]?.data || {};
+    const ok = mergeLiveInbody(rows, fullmap);
+    if (ok) { try { localStorage.setItem(IB_CACHE_KEY, JSON.stringify({ rows, fullmap })); } catch {} }
+    return ok;
+  } catch (e) { console.warn("InBody live fetch failed", e); return false; }
+}
+
 // --- athlete roster (Supabase + localStorage fallback) ----------
 function getRoster() {
   try { return JSON.parse(localStorage.getItem("bb_roster") || "[]"); }
@@ -1876,6 +1934,8 @@ function PainCard({ pain, onChange }) {
 // ════════════════════════════════════════════════════════════════
 export default function App() {
   const [screen, setScreen] = useState("top");
+  const [, setIbVersion] = useState(0);
+  useEffect(() => { loadLiveInbody().then(ok => { if (ok) setIbVersion(v => v + 1); }); }, []);
   const [currentAthlete, setCurrentAthlete] = useState(null);
   const [detailAthlete, setDetailAthlete]   = useState(null);
 
