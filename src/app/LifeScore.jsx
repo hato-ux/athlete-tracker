@@ -89,8 +89,8 @@ export function lifeEval(athlete, rows, phys, settings, today = todayKey()) {
       sc = sw <= -0.2 ? 25 : sw <= 0 ? 17 : 8;
       cm = `体重は月${sgn(sw)}kgのペース。`;
     } else {
-      sc = sw >= 0.4 ? 25 : sw >= 0.2 ? 17 : sw >= 0 ? 9 : 3;
-      cm = `直近${use.length}回のInBodyで、体重は月${sgn(sw)}kgのペース（目安は月+0.4〜0.5kg）。`;
+      sc = sw >= 1.0 ? 25 : sw <= 0 ? 3 : Math.max(3, Math.round(25 * sw)); // 月+1kgで満点、それ未満は比例
+      cm = `直近${use.length}回のInBodyで、体重は月${sgn(sw)}kgのペース（月+1kgで満点）。`;
     }
     if (fatGain != null && fatGain > 0.5 && fatGain >= (dl || 0) && last.pbf > 13) { sc = Math.max(0, sc - 5); cm += `増えた分の多くが脂肪です（脂肪${sgn(fatGain)}kg・除脂肪${sgn(dl)}kg）。`; }
     else if (last.pbf != null && last.pbf > set.fat) { sc = Math.max(0, sc - 3); cm += `体脂肪率${f1(last.pbf)}%で基準（${set.fat}%）を超えています。`; }
@@ -98,7 +98,7 @@ export function lifeEval(athlete, rows, phys, settings, today = todayKey()) {
     if (sc < 25) {
       if (fatGain != null && fatGain > 0.5 && fatGain >= (dl || 0)) tips.push({ p: 25 - sc, t: "量は足りているので中身を見直す。お菓子・ジュース・揚げ物を、ご飯・肉・魚・牛乳に置き換える。" });
       else if (last.ffmi == null || last.ffmi < set.ffmi) {
-        if (goal !== "cut" && sw < 0.4) tips.push({ p: 25 - sc, t: `体重の増え方が足りません（月${sgn(sw)}kg）。ご飯を毎食あと半膳〜1膳増やし、月+0.5kgを目標に。${last.h && last.ffmi ? `FFMI ${set.ffmi}まで除脂肪をあと${f1((set.ffmi - last.ffmi) * (last.h / 100) ** 2)}kg。` : ""}` });
+        if (goal !== "cut" && sw < 1.0) tips.push({ p: 25 - sc, t: `体重の増え方が足りません（月${sgn(sw)}kg）。ご飯を毎食あと半膳〜1膳増やし、月+1kgを目標に。${last.h && last.ffmi ? `FFMI ${set.ffmi}まで除脂肪をあと${f1((set.ffmi - last.ffmi) * (last.h / 100) ** 2)}kg。` : ""}` });
       }
     }
   } else {
