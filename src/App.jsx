@@ -191,6 +191,7 @@ function CompareTable({ title, note, rows, groups }) {
 }
 
 function TrendChart({ title, series, dates, unit }) {
+  const [sel, setSel] = useState(null);
   const pts = series.flatMap(s => s.values.filter(v => v != null));
   if (dates.length < 2 || pts.length < 2) return null;
   const W = 320, H = 170, L = 34, R = 8, T = 10, B = 24;
@@ -212,20 +213,43 @@ function TrendChart({ title, series, dates, unit }) {
         {dates.map((d, i) => (i === 0 || i === dates.length - 1 || i % 3 === 0) && (
           <text key={d} x={x(i)} y={H - 8} fontSize="8" textAnchor="middle" fill="#aaa">{d.slice(2, 7).replace("-", "/")}</text>
         ))}
+        {sel != null && <line x1={x(sel)} x2={x(sel)} y1={T} y2={H - B} stroke="#1c3a1c" strokeWidth="1" strokeDasharray="3 2" opacity=".5" />}
         {series.map(s => {
-          const p = s.values.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
+          const p = s.values.map((v, i) => v == null ? null : [x(i), y(v), i]).filter(Boolean);
           return (
             <g key={s.key}>
               <path d={p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ")} fill="none" stroke={CMP_COLORS[s.key]} strokeWidth="2" />
-              {p.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r="2.5" fill={CMP_COLORS[s.key]} />)}
+              {p.map(q => <circle key={q[2]} cx={q[0]} cy={q[1]} r={sel === q[2] ? 4.5 : 2.5} fill={CMP_COLORS[s.key]} stroke={sel === q[2] ? "#fff" : "none"} strokeWidth="1.5" />)}
             </g>
           );
         })}
+        {/* タップ／ホバー用の当たり判定（測定日ごとの縦帯） */}
+        {dates.map((d, i) => {
+          const half = (W - L - R) / (dates.length - 1) / 2;
+          return (
+            <rect key={d} x={x(i) - half} y={T} width={half * 2} height={H - T - B} fill="transparent" style={{cursor:"pointer"}}
+              onMouseEnter={() => setSel(i)} onClick={() => setSel(i)} onTouchStart={() => setSel(i)} />
+          );
+        })}
       </svg>
+      {sel != null && (
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",background:"#f5f0e8",borderRadius:8,padding:"7px 10px",marginTop:6,fontSize:12}}>
+          <span style={{fontWeight:800,color:"#1c3a1c"}}>{dates[sel].replace(/-/g, "/")}</span>
+          {series.map(s => (
+            <span key={s.key} style={{fontWeight:700,color:CMP_COLORS[s.key]}}>
+              {s.label} <span style={{fontFamily:"Anton,sans-serif",fontSize:15}}>{s.values[sel] == null ? "--" : s.values[sel].toFixed(1)}</span>
+              {s.counts && s.counts[sel] ? <span style={{fontSize:9,color:"#aaa",marginLeft:2}}>({s.counts[sel]}人)</span> : null}
+            </span>
+          ))}
+          <span style={{fontSize:10,color:"#aaa"}}>{unit}</span>
+          <button onClick={() => setSel(null)} style={{marginLeft:"auto",border:"none",background:"none",color:"#aaa",fontSize:14,cursor:"pointer",padding:0}}>✕</button>
+        </div>
+      )}
       <div style={{display:"flex",gap:12,justifyContent:"center",fontSize:11,fontWeight:700,marginTop:4}}>
         {series.map(s => <span key={s.key} style={{color:CMP_COLORS[s.key]}}>● {s.label}</span>)}
         <span style={{color:"#aaa"}}>（{unit}）</span>
       </div>
+      {sel == null && <div style={{fontSize:10,color:"#aaa",textAlign:"center",marginTop:2}}>グラフをタップすると日付と数値が出ます</div>}
     </div>
   );
 }
@@ -280,10 +304,10 @@ function GradeCompare({ roster, records, loading }) {
   const lastIbDate = INBODY_DATA.dates[INBODY_DATA.dates.length - 1];
 
   // ── InBody推移（測定日ごとに、その日に測った選手の平均）
-  const trend = key => CMP_GRADES.map(g => ({
-    key: g, label: g + "年",
-    values: INBODY_DATA.dates.map(d => avgOf(members(g).map(a => INBODY_DATA.athletes[a.name]?.measurements?.find(m => m.date === d)?.[key]))),
-  }));
+  const trend = key => CMP_GRADES.map(g => {
+    const vals = INBODY_DATA.dates.map(d => members(g).map(a => INBODY_DATA.athletes[a.name]?.measurements?.find(m => m.date === d)?.[key]).filter(v => v != null));
+    return { key: g, label: g + "年", values: vals.map(avgOf), counts: vals.map(v => v.length) };
+  });
 
   const periods = [[7, "7日"], [30, "30日"], [90, "90日"], ["all", "全期間"]];
   return (
