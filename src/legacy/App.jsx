@@ -413,9 +413,8 @@ async function syncRecordToSupabase(athlete, dateKey, record) {
       if (record.snacks) record.snacks.forEach(s => { t += parseFloat(s.kcal) || 0; });
       return t;
     })();
-    await sbFetch("records", {
-      method: "POST",
-      body: JSON.stringify({
+    // 同じ日の行があれば上書き、なければ追加（重複を作らない）
+    const row = {
         athlete_id: athlete.id,
         athlete_name: athlete.name,
         record_date: dateKey,
@@ -431,9 +430,14 @@ async function syncRecordToSupabase(athlete, dateKey, record) {
         throwing_status: record.throwingStatus || null,
         memo: record.memo || null,
         saved: record.saved || false,
-      }),
-      headers: { "Prefer": "resolution=merge-duplicates,return=representation" }
+      };
+    row.updated_at = new Date().toISOString();
+    const upd = await sbFetch(`records?athlete_id=eq.${encodeURIComponent(athlete.id)}&record_date=eq.${dateKey}`, {
+      method: "PATCH", body: JSON.stringify(row),
     });
+    if (!Array.isArray(upd) || !upd.length) {
+      await sbFetch("records", { method: "POST", body: JSON.stringify(row) });
+    }
   } catch(e) { console.warn("Supabase record sync failed", e); throw e; }
 }
 async function fetchAllRecordsFromSupabase() {
