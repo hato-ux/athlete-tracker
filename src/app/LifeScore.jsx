@@ -1,6 +1,7 @@
 // 生活の評価：睡眠・食事・体の変化・記録の継続を100点で出し、改善案を作る
 import { useMemo, useState } from "react";
-import { todayKey, addDays, toRecord, pos, avg, MEALS, eatCount, daysBetween, buildPidResolver, physicalFor, phySet } from "./model.js";
+import { todayKey, addDays, toRecord, pos, avg, MEALS, eatCount, daysBetween, buildPidResolver, physicalFor, phySet, kcalTarget } from "./model.js";
+import { sumNut } from "./mealScore.js";
 import { cachedRoster } from "./api.js";
 import { isProtein } from "./RecordForm.jsx";
 
@@ -42,27 +43,20 @@ export function lifeEval(athlete, rows, phys, settings, today = todayKey()) {
     parts.push({ k: "sleep", label: "睡眠", score: 0, max: 30, val: "記録なし", comment: "この2週間、睡眠の記録がありません。" });
   }
 
-  // ② 食事（30点）：回数15点＋朝昼夜のたんぱく質15点
+  // ② 食事（30点）：カロリー15点＋たんぱく質15点（記録した日の平均）
   const withMeal = recent.filter(x => eatCount(x.rec) > 0);
   if (withMeal.length) {
-    const ec = avg(withMeal.map(x => eatCount(x.rec)));
-    const s1 = Math.round(clamp(ec / eatT, 0, 1) * 15);
-    const miss = { morning: 0, lunch: 0, dinner: 0 }, has = { morning: 0, lunch: 0, dinner: 0 };
-    withMeal.forEach(x => MEALS.forEach(m => {
-      const items = x.rec.meals?.[m.key]?.items || [];
-      if (!items.length) return;
-      has[m.key]++; if (!items.some(i => isProtein(i.name))) miss[m.key]++;
-    }));
-    const tot = MEALS.reduce((t, m) => t + has[m.key], 0);
-    const pr = tot ? 1 - MEALS.reduce((t, m) => t + miss[m.key], 0) / tot : null;
-    const s2 = pr == null ? 0 : Math.round(pr * 15);
-    const sc = s1 + s2;
-    const worst = MEALS.filter(m => has[m.key]).sort((a, b) => miss[b.key] / has[b.key] - miss[a.key] / has[a.key])[0];
-    parts.push({ k: "meal", label: "食事", score: sc, max: 30, val: `1日${f1(ec)}回`,
-      comment: `${ec < 2 ? `記録されている食事は1日${f1(ec)}回だけ（目標${eatT}回）。書き忘れがないか確認を。` : `食べる回数は平均${f1(ec)}回（目標${eatT}回）。`}${pr == null ? "" : pr >= 0.9 ? "毎食たんぱく質を取れています。" : `たんぱく質のない食事が${Math.round((1 - pr) * 100)}%あります。`}` });
-    if (ec < 2) tips.push({ p: 15 - s1 + 5, t: `記録されている食事が1日${f1(ec)}回だけです。朝・昼・夜・補食、食べたものは全部記録しよう（記録が少ないと食事の量を正しく評価できません）。` });
-    else if (ec < eatT) tips.push({ p: 15 - s1, t: `補食を練習前と練習後に1回ずつ入れて、1日${eatT}回に（今は${f1(ec)}回）。おにぎり・パン・牛乳・バナナなど。` });
-    if (pr != null && pr < 0.9 && worst) tips.push({ p: 15 - s2, t: `${worst.label}にたんぱく質を足す（卵・納豆・牛乳・ヨーグルト・ツナなど1品）。${worst.label}はたんぱく質なしの日が${Math.round(miss[worst.key] / has[worst.key] * 100)}%。` });
+    const dayNut = x => sumNut([...MEALS.flatMap(m => x.rec.meals?.[m.key]?.items || []), ...(x.rec.snacks || []).flatMap(s => s.items || [])]);
+    const N = withMeal.map(dayNut);
+    const kT = kcalTarget(athlete, settings);
+    const bwL = [...recent].reverse().map(x => pos(x.rec.weight)).find(v => v != null) ?? 65;
+    const pT = Math.round(bwL * 2);
+    const kA = avg(N.map(n => n.kcal)), pA = avg(N.map(n => n.p));
+    const s1 = Math.round(clamp(kA / kT, 0, 1) * 15), s2 = Math.round(clamp(pA / pT, 0, 1) * 15);
+    parts.push({ k: "meal", label: "食事", score: s1 + s2, max: 30, val: `${Math.round(kA).toLocaleString()}kcal・P${Math.round(pA)}g`,
+      comment: `1日の平均 ${Math.round(kA).toLocaleString()}kcal（目標${kT.toLocaleString()}kcal・${Math.round(kA / kT * 100)}%）、たんぱく質${Math.round(pA)}g（目標${pT}g＝体重×2.0g・${Math.round(pA / pT * 100)}%）。` });
+    if (kA < kT * 0.9) tips.push({ p: 15 - s1 + (kA < kT * 0.7 ? 8 : 0), t: `食事の量が平均${Math.round(kA).toLocaleString()}kcalで、目標まで1日あと${Math.round(kT - kA).toLocaleString()}kcal。毎食ご飯をもう1杯、補食を練習前・練習後・寝る前の3回に。食べたものは全部記録しよう。` });
+    if (pA < pT * 0.9) tips.push({ p: 15 - s2, t: `たんぱく質が平均${Math.round(pA)}gで、目標まで1日あと${Math.round(pT - pA)}g。毎食、肉・魚・卵・大豆のおかずを1品＋牛乳かヨーグルトを1日2回。` });
   } else {
     parts.push({ k: "meal", label: "食事", score: 0, max: 30, val: "記録なし", comment: "この2週間、食事の記録がありません。" });
   }
