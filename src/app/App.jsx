@@ -66,6 +66,7 @@ function Top({ roster }) {
   return (
     <div className="top">
       <div style={{ maxWidth: 520, margin: "0 auto", width: "100%" }}>
+        <img src="/logo.png" alt="KANTO" style={{ width: 170, height: "auto", display: "block", margin: "0 0 10px", filter: "drop-shadow(0 6px 16px rgba(0,0,0,.6))" }} />
         <div className="brand">KANTO GAKUEN BASEBALL</div>
         <h1>コンディション<br />管理</h1>
         {me && (
@@ -79,9 +80,6 @@ function Top({ roster }) {
         <button className="choice" onClick={() => go("/c")}>
           <b>📋 指導者</b><span>提出状況・要注意の選手・学年比較・フィジカル</span>
         </button>
-        <div className="tiny" style={{ color: "rgba(255,255,255,.5)", marginTop: 14, textAlign: "center" }}>
-          <a href="?legacy=1" style={{ color: "rgba(255,255,255,.5)" }}>前の画面を使う</a>
-        </div>
       </div>
     </div>
   );
