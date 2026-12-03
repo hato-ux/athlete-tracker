@@ -190,66 +190,100 @@ function CompareTable({ title, note, rows, groups }) {
   );
 }
 
-function TrendChart({ title, series, dates, unit }) {
+// --- 横スライドできる折れ線グラフ（タップで日付と数値） -------------
+function ScrollChart({ labels, axisLabels, series, unit = "", height = 150, step = 44, digits = 1, targetLine = null, fill = false }) {
   const [sel, setSel] = useState(null);
+  const [cw, setCw] = useState(0);
+  const boxRef = useRef(null);
+  const n = labels.length;
+  useEffect(() => {
+    const el = boxRef.current; if (!el) return;
+    const upd = () => setCw(el.clientWidth);
+    upd();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(upd) : null;
+    ro && ro.observe(el);
+    return () => ro && ro.disconnect();
+  }, []);
+  useEffect(() => { const el = boxRef.current; if (el) el.scrollLeft = el.scrollWidth; setSel(null); }, [n, cw > 0]);
   const pts = series.flatMap(s => s.values.filter(v => v != null));
-  if (dates.length < 2 || pts.length < 2) return null;
-  const W = 320, H = 170, L = 34, R = 8, T = 10, B = 24;
-  let min = Math.min(...pts), max = Math.max(...pts);
-  const pad = (max - min) * 0.1 || 1; min -= pad; max += pad;
-  const x = i => L + (i / (dates.length - 1)) * (W - L - R);
+  if (n < 2 || pts.length < 2) {
+    return <div style={{textAlign:"center",padding:"20px 0",color:"#999",fontSize:12}}>データが2件以上になるとグラフが表示されます</div>;
+  }
+  const AX = 34, T = 10, B = 22, PADX = 14, H = height;
+  const PW = Math.max(cw || 0, (n - 1) * step + PADX * 2);
+  let min = Math.min(...pts, ...(targetLine != null ? [targetLine] : [])), max = Math.max(...pts, ...(targetLine != null ? [targetLine] : []));
+  const pad = (max - min) * 0.12 || 1; min -= pad; max += pad;
+  const x = i => PADX + (n === 1 ? 0 : (i / (n - 1)) * (PW - PADX * 2));
   const y = v => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const ticks = [min + pad, (min + max) / 2, max - pad];
+  const every = Math.max(1, Math.ceil(42 / ((PW - PADX * 2) / Math.max(1, n - 1))));
+  const half = (PW - PADX * 2) / Math.max(1, n - 1) / 2;
+  const fmt = v => v == null ? "--" : v.toFixed(digits);
   return (
-    <div className="card">
-      <div className="stitle">{title}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto",display:"block"}}>
-        {ticks.map((t, i) => (
-          <g key={i}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#f0ebe0" />
-            <text x={L - 4} y={y(t) + 3} fontSize="8" textAnchor="end" fill="#aaa">{t.toFixed(1)}</text>
-          </g>
-        ))}
-        {dates.map((d, i) => (i === 0 || i === dates.length - 1 || i % 3 === 0) && (
-          <text key={d} x={x(i)} y={H - 8} fontSize="8" textAnchor="middle" fill="#aaa">{d.slice(2, 7).replace("-", "/")}</text>
-        ))}
-        {sel != null && <line x1={x(sel)} x2={x(sel)} y1={T} y2={H - B} stroke="#1c3a1c" strokeWidth="1" strokeDasharray="3 2" opacity=".5" />}
-        {series.map(s => {
-          const p = s.values.map((v, i) => v == null ? null : [x(i), y(v), i]).filter(Boolean);
-          return (
-            <g key={s.key}>
-              <path d={p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ")} fill="none" stroke={CMP_COLORS[s.key]} strokeWidth="2" />
-              {p.map(q => <circle key={q[2]} cx={q[0]} cy={q[1]} r={sel === q[2] ? 4.5 : 2.5} fill={CMP_COLORS[s.key]} stroke={sel === q[2] ? "#fff" : "none"} strokeWidth="1.5" />)}
-            </g>
-          );
-        })}
-        {/* タップ／ホバー用の当たり判定（測定日ごとの縦帯） */}
-        {dates.map((d, i) => {
-          const half = (W - L - R) / (dates.length - 1) / 2;
-          return (
-            <rect key={d} x={x(i) - half} y={T} width={half * 2} height={H - T - B} fill="transparent" style={{cursor:"pointer"}}
-              onMouseEnter={() => setSel(i)} onClick={() => setSel(i)} onTouchStart={() => setSel(i)} />
-          );
-        })}
-      </svg>
-      {sel != null && (
+    <div>
+      <div style={{display:"flex"}}>
+        <svg width={AX} height={H} style={{flexShrink:0,display:"block"}}>
+          {ticks.map((t, i) => <text key={i} x={AX - 4} y={y(t) + 3} fontSize="9" textAnchor="end" fill="#999">{t.toFixed(digits > 1 ? 1 : digits)}</text>)}
+        </svg>
+        <div ref={boxRef} style={{overflowX:"auto",flex:1,WebkitOverflowScrolling:"touch"}}>
+          <svg width={PW} height={H} style={{display:"block"}}>
+            {ticks.map((t, i) => <line key={i} x1={0} x2={PW} y1={y(t)} y2={y(t)} stroke="#f0ebe0" />)}
+            {targetLine != null && <line x1={0} x2={PW} y1={y(targetLine)} y2={y(targetLine)} stroke="rgba(46,204,113,.6)" strokeDasharray="4 3" />}
+            {labels.map((l, i) => (i % every === 0 || i === n - 1) && (
+              <text key={i} x={x(i)} y={H - 6} fontSize="9" textAnchor="middle" fill="#999">{(axisLabels || labels)[i]}</text>
+            ))}
+            {sel != null && <line x1={x(sel)} x2={x(sel)} y1={T} y2={H - B} stroke="#1c3a1c" strokeDasharray="3 2" opacity=".5" />}
+            {series.map(s => {
+              const p = s.values.map((v, i) => v == null ? null : [x(i), y(v), i]).filter(Boolean);
+              const d = p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
+              return (
+                <g key={s.key}>
+                  {fill && p.length > 1 && <path d={d + ` L${p[p.length - 1][0]} ${H - B} L${p[0][0]} ${H - B} Z`} fill={s.color} opacity=".08" />}
+                  <path d={d} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" />
+                  {p.map(q => <circle key={q[2]} cx={q[0]} cy={q[1]} r={sel === q[2] ? 5 : 3} fill={s.dotColor || s.color} stroke={sel === q[2] ? "#fff" : "none"} strokeWidth="1.5" />)}
+                </g>
+              );
+            })}
+            {labels.map((l, i) => (
+              <rect key={i} x={x(i) - half} y={0} width={half * 2} height={H} fill="transparent" style={{cursor:"pointer"}}
+                onMouseEnter={() => setSel(i)} onClick={() => setSel(i)} onTouchStart={() => setSel(i)} />
+            ))}
+          </svg>
+        </div>
+      </div>
+      {sel != null ? (
         <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",background:"#f5f0e8",borderRadius:8,padding:"7px 10px",marginTop:6,fontSize:12}}>
-          <span style={{fontWeight:800,color:"#1c3a1c"}}>{dates[sel].replace(/-/g, "/")}</span>
+          <span style={{fontWeight:800,color:"#1c3a1c"}}>{labels[sel]}</span>
           {series.map(s => (
-            <span key={s.key} style={{fontWeight:700,color:CMP_COLORS[s.key]}}>
-              {s.label} <span style={{fontFamily:"Anton,sans-serif",fontSize:15}}>{s.values[sel] == null ? "--" : s.values[sel].toFixed(1)}</span>
+            <span key={s.key} style={{fontWeight:700,color:s.color}}>
+              {series.length > 1 && s.label + " "}<span style={{fontFamily:"Anton,sans-serif",fontSize:15}}>{fmt(s.values[sel])}</span>
               {s.counts && s.counts[sel] ? <span style={{fontSize:9,color:"#aaa",marginLeft:2}}>({s.counts[sel]}人)</span> : null}
             </span>
           ))}
           <span style={{fontSize:10,color:"#aaa"}}>{unit}</span>
           <button onClick={() => setSel(null)} style={{marginLeft:"auto",border:"none",background:"none",color:"#aaa",fontSize:14,cursor:"pointer",padding:0}}>✕</button>
         </div>
+      ) : (
+        <div style={{fontSize:10,color:"#aaa",textAlign:"center",marginTop:4}}>
+          {PW > (cw || 0) + 1 ? "← 横にスライドで過去を表示・" : ""}タップで日付と数値
+        </div>
       )}
-      <div style={{display:"flex",gap:12,justifyContent:"center",fontSize:11,fontWeight:700,marginTop:4}}>
+    </div>
+  );
+}
+
+function TrendChart({ title, series, dates, unit }) {
+  const pts = series.flatMap(s => s.values.filter(v => v != null));
+  if (dates.length < 2 || pts.length < 2) return null;
+  return (
+    <div className="card">
+      <div className="stitle">{title}</div>
+      <ScrollChart labels={dates.map(d => d.replace(/-/g, "/"))} axisLabels={dates.map(d => d.slice(2, 7).replace("-", "/"))}
+        series={series.map(s => ({ ...s, color: CMP_COLORS[s.key] }))} unit={unit} height={170} step={52} />
+      <div style={{display:"flex",gap:12,justifyContent:"center",fontSize:11,fontWeight:700,marginTop:6}}>
         {series.map(s => <span key={s.key} style={{color:CMP_COLORS[s.key]}}>● {s.label}</span>)}
         <span style={{color:"#aaa"}}>（{unit}）</span>
       </div>
-      {sel == null && <div style={{fontSize:10,color:"#aaa",textAlign:"center",marginTop:2}}>グラフをタップすると日付と数値が出ます</div>}
     </div>
   );
 }
@@ -1788,49 +1822,15 @@ async function callClaude(userMsg) {
 
 
 // --- SVG Line Chart component ------------------------------------
-function LineChart({ data, color="#1c3a1c", dotColor="#c0392b", height=90, unit="", targetLine=null, targetColor="rgba(46,204,113,.35)" }) {
+function LineChart({ data, color="#1c3a1c", dotColor="#c0392b", height=90, unit="", targetLine=null }) {
   if (!data || data.length < 2) {
     return <div style={{textAlign:"center",padding:"20px 0",color:"#444",fontSize:13}}>データが2件以上になるとグラフが表示されます</div>;
   }
-  const vals = data.map(d => d.v);
-  const mn = Math.min(...vals), mx = Math.max(...vals);
-  const pad_v = (mx - mn) * 0.15 || 1;
-  const lo = mn - pad_v, hi = mx + pad_v, rng = hi - lo;
-  const W = 100, H = height;
-  const xOf = i => (i / (data.length - 1)) * W;
-  const yOf = v => H - 8 - ((v - lo) / rng) * (H - 16);
-  const pts = data.map((d,i) => `${xOf(i)},${yOf(d.v)}`).join(" ");
-  const fillPts = `0,${H} ${pts} ${W},${H}`;
-
+  const digits = data.every(d => Number.isInteger(d.v)) ? 0 : 1;
   return (
-    <div style={{position:"relative"}}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{width:"100%",height:height,display:"block"}}>
-        {/* target line */}
-        {targetLine != null && <line x1="0" y1={yOf(targetLine)} x2={W} y2={yOf(targetLine)} stroke={targetColor} strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeDasharray="4,3"/>}
-        {/* fill */}
-        <polygon points={fillPts} fill={color} opacity="0.07"/>
-        {/* line */}
-        <polyline points={pts} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>
-        {/* dots */}
-        {data.map((d,i) => (
-          <circle key={i} cx={xOf(i)} cy={yOf(d.v)} r="3" fill={dotColor} vectorEffect="non-scaling-stroke"/>
-        ))}
-      </svg>
-      {/* x-axis labels */}
-      <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
-        {data.length <= 10
-          ? data.map((d,i) => <span key={i} style={{fontSize:9,color:"#666",flex:1,textAlign:"center"}}>{d.label}</span>)
-          : [data[0], data[Math.floor(data.length/2)], data[data.length-1]].map((d,i) => (
-              <span key={i} style={{fontSize:9,color:"#666"}}>{d.label}</span>
-            ))
-        }
-      </div>
-      {/* min/max labels */}
-      <div style={{display:"flex",justifyContent:"space-between",position:"absolute",top:0,right:0,flexDirection:"column",height:height,pointerEvents:"none"}}>
-        <span style={{fontSize:9,color:"#666",background:"rgba(255,255,255,.8)",padding:"1px 4px",borderRadius:4}}>{mx.toFixed(1)}{unit}</span>
-        <span style={{fontSize:9,color:"#666",background:"rgba(255,255,255,.8)",padding:"1px 4px",borderRadius:4}}>{mn.toFixed(1)}{unit}</span>
-      </div>
-    </div>
+    <ScrollChart labels={data.map(d => d.full || d.label)} axisLabels={data.map(d => d.label)}
+      series={[{ key: "v", label: "", color, dotColor, values: data.map(d => d.v) }]}
+      unit={unit} height={Math.max(height + 30, 120)} step={30} digits={digits} targetLine={targetLine} fill />
   );
 }
 
@@ -3208,10 +3208,10 @@ function AthleteDetail({ athlete, onBack }) {
   };
 
   // chart data helpers
-  const chartData = (getter, limit=30) =>
+  const chartData = (getter, limit=400) =>
     histKeys.slice(0,limit).reverse()
       .filter(k=>getter(recs[k])!=null && getter(recs[k])!=="")
-      .map(k=>({ label: k.slice(5).replace("-","/"), v: parseFloat(getter(recs[k])) }))
+      .map(k=>({ label: k.slice(5).replace("-","/"), full: k.replace(/-/g,"/"), v: parseFloat(getter(recs[k])) }))
       .filter(d=>!isNaN(d.v));
 
   const wtData      = chartData(r=>r?.weight);
@@ -3865,7 +3865,7 @@ function PlayerView({ athlete, onBack }) {
   const pctExp = Math.round(rpg.expInLevel / rpg.expToNext * 100);
 
   // chart data
-  const chartData=(getter,limit=20)=>histKeys.slice(0,limit).reverse().filter(k=>getter(records[k])!=null&&getter(records[k])!=="").map(k=>({label:k.slice(5).replace("-","/"),v:parseFloat(getter(records[k]))})).filter(d=>!isNaN(d.v));
+  const chartData=(getter,limit=400)=>histKeys.slice(0,limit).reverse().filter(k=>getter(records[k])!=null&&getter(records[k])!=="").map(k=>({label:k.slice(5).replace("-","/"),full:k.replace(/-/g,"/"),v:parseFloat(getter(records[k]))})).filter(d=>!isNaN(d.v));
   const wtData=chartData(r=>r?.weight);
   const sleepData=chartData(r=>r?.sleep);
   const kcalData=chartData(r=>calcKcal(r)||null);
