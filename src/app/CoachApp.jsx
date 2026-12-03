@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete } from "./api.js";
+import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
 import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
 import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast } from "./ui.jsx";
 import { go, back, RegisterSheet } from "./App.jsx";
@@ -54,6 +54,8 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
 // ---------- 今日 ----------
 function Today({ roster, byAthlete, settings, updated }) {
   const [day, setDay] = useState(todayKey());
+  const [subs, setSubs] = useState(new Set());
+  useEffect(() => { fetchPushSubs().then(l => setSubs(new Set(l.map(x => x.athlete_id)))); }, []);
   const [g, setG] = useState("all");
   const active = roster.filter(a => [1, 2].includes(gradeOf(a)) || (gradeOf(a) === 3 && (byAthlete[a.id] || []).some(r => r.record_date >= addDays(todayKey(), -30))));
   const scope = g === "all" ? active : active.filter(a => gradeOf(a) === g);
@@ -94,7 +96,8 @@ function Today({ roster, byAthlete, settings, updated }) {
           ))}
           {notYet.length > 0 && <>
             <div className="lab" style={{ marginTop: 10 }}>まだの選手（{notYet.length}人）</div>
-            <div className="chips">{notYet.map(x => <button key={x.a.id} className="chip" onClick={() => go(`/c/a/${x.a.id}`)}>{x.a.name}</button>)}</div>
+            <div className="chips">{notYet.map(x => <button key={x.a.id} className="chip" onClick={() => go(`/c/a/${x.a.id}`)}>{x.a.name}{subs.has(x.a.id) ? " 🔔" : ""}</button>)}</div>
+            {day === todayKey() && <NotifyNow notYet={notYet.filter(x => [1, 2].includes(gradeOf(x.a)))} subs={subs} settings={settings} />}
           </>}
         </div>
         <div className="card">
@@ -134,6 +137,25 @@ function Today({ roster, byAthlete, settings, updated }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function NotifyNow({ notYet, subs, settings }) {
+  const [busy, setBusy] = useState(false);
+  const can = notYet.filter(x => subs.has(x.a.id)).length;
+  const send = async () => {
+    if (!confirm(`記録がまだの選手のうち、通知をオンにしている${can}人に通知を送ります。`)) return;
+    setBusy(true);
+    try { const r = await pushSendNow(); toast(`${r.sent}人に送りました${r.failed ? `（${r.failed}件失敗）` : ""}`); }
+    catch { toast("送れませんでした"); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: "var(--soft)" }}>
+      <div className="small" style={{ fontWeight: 800 }}>🔔 通知オンの選手：まだの{notYet.length}人中 {can}人</div>
+      <div className="tiny muted">毎日 {(settings.reminders || []).join("・") || "（なし）"} に自動で送ります（設定で変更）</div>
+      <button className="btn sm" style={{ marginTop: 8 }} disabled={busy || !can} onClick={send}>{busy ? "送信中…" : "今すぐ通知する"}</button>
     </div>
   );
 }
@@ -305,11 +327,26 @@ function Settings({ settings, setSettings, roster, reload }) {
           <span>〜</span>
           <input className="input" inputMode="decimal" value={s.gainPerWeek.max} onChange={e => setS({ ...s, gainPerWeek: { ...s.gainPerWeek, max: n(e.target.value, 0.5) } })} /><span className="small muted">kg</span>
         </div>
+        <div className="field">
+          <label>未提出の選手に通知する時刻（日本時間）</label>
+          <div className="chips">
+            {(s.reminders || []).map((t, i) => (
+              <span key={i} className="chip" style={{ gap: 6 }}>
+                <input type="time" value={t} step="900" onChange={e => { const r = [...s.reminders]; r[i] = e.target.value; setS({ ...s, reminders: r }); }} style={{ border: 0, background: "none", fontWeight: 800 }} />
+                <button className="x" style={{ border: 0, background: "none", color: "var(--mute)" }} onClick={() => setS({ ...s, reminders: s.reminders.filter((_, j) => j !== i) })} aria-label="消す">✕</button>
+              </span>
+            ))}
+            {(s.reminders || []).length < 4 && <button className="chip add" onClick={() => setS({ ...s, reminders: [...(s.reminders || []), "21:00"] })}>＋ 時刻を追加</button>}
+          </div>
+          <div className="tiny muted" style={{ marginTop: 4 }}>15分単位。その時刻に、1・2年で記録がまだの選手（通知をオンにした人）に届きます。</div>
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn" disabled={busy} onClick={save}>{busy ? "保存中…" : "保存する"}</button>
           <button className="btn ghost" onClick={() => setS(mergeSettings(DEFAULT_SETTINGS))}>初期値に戻す</button>
         </div>
       </div>
+
+      <PushStatus roster={roster} />
 
       <div className="card">
         <h2>⚠️ 要注意の判定</h2>
@@ -338,6 +375,27 @@ function Settings({ settings, setSettings, roster, reload }) {
           <button className="btn red block" onClick={async () => { try { await deleteAthlete(del.id); await reload(); toast("名簿から外しました"); } catch { toast("できませんでした"); } setDel(null); }}>外す</button>
         </Sheet>
       )}
+    </div>
+  );
+}
+
+function PushStatus({ roster }) {
+  const [subs, setSubs] = useState(null);
+  const [log, setLog] = useState([]);
+  useEffect(() => { fetchPushSubs().then(setSubs); fetchPushLog().then(setLog); }, []);
+  if (!subs) return null;
+  const ids = new Set(subs.map(x => x.athlete_id));
+  const active = roster.filter(a => [1, 2].includes(gradeOf(a)));
+  const off = active.filter(a => !ids.has(a.id));
+  return (
+    <div className="card">
+      <h2>🔔 通知<span className="aside">オン {active.length - off.length}/{active.length}人</span></h2>
+      {off.length > 0 && <><div className="lab">まだ通知をオンにしていない選手</div>
+        <div className="small" style={{ marginBottom: 8 }}>{off.map(a => a.name).join("、")}</div>
+        <div className="tiny muted" style={{ marginBottom: 10 }}>選手が自分のホーム画面で「通知をオンにする」を押すと登録されます。iPhoneはホーム画面に追加してから。</div></>}
+      <div className="lab">最近の送信</div>
+      {log.length ? log.map((l, i) => <div key={i} className="small">{l.day.slice(5).replace("-", "/")} {l.slot.replace("manual-", "手動 ")}：まだ{l.targets}人 → {l.sent}人に送信{l.failed ? `（失敗${l.failed}）` : ""}</div>)
+        : <div className="small muted">まだ送っていません</div>}
     </div>
   );
 }

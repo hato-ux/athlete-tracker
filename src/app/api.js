@@ -174,3 +174,26 @@ export async function saveTeamSettings(data) {
   });
   cacheSet("kgf2_set", data);
 }
+
+// ---- プッシュ通知 ----
+const FN = `${SUPA_URL}/functions/v1/remind`;
+async function fn(body) {
+  const r = await fetch(FN, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${SUPA_KEY}`, apikey: SUPA_KEY, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+export const pushPublicKey = () => fn(null).then(j => j.publicKey);
+export const pushTest = endpoint => fn({ action: "test", endpoint });
+export const pushSendNow = (dry = false) => fn({ action: "send", dry });
+export async function savePushSub(athleteId, sub) {
+  const j = sub.toJSON();
+  await sb("push_subs?on_conflict=endpoint", {
+    method: "POST",
+    body: JSON.stringify({ endpoint: j.endpoint, athlete_id: athleteId, sub: j, ua: navigator.userAgent.slice(0, 200), updated_at: new Date().toISOString() }),
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+  });
+}
+export const deletePushSub = endpoint => sb(`push_subs?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: "DELETE" });
+export const fetchPushSubs = () => sb("push_subs?select=athlete_id,updated_at").catch(() => []);
+export const fetchPushLog = () => sb("push_log?select=day,slot,sent,failed,targets,created_at&order=created_at.desc&limit=10").catch(() => []);

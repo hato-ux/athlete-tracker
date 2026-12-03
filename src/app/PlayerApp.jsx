@@ -6,6 +6,7 @@ import { go, setMe } from "./App.jsx";
 import RecordForm from "./RecordForm.jsx";
 import { ConditionCharts } from "./Charts.jsx";
 import PhysicalView from "./Physical.jsx";
+import NotifyCard from "./Notify.jsx";
 
 export default function PlayerApp({ athlete, settings, route }) {
   const tab = route[2] || "home";
@@ -91,6 +92,8 @@ function PlayerHome({ athlete, rows, settings }) {
           )}
         </div>
       )}
+
+      <NotifyCard athlete={athlete} />
 
       {alerts.length > 0 && (
         <div className="card">

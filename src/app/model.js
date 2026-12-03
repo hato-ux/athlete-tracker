@@ -121,6 +121,7 @@ export const DEFAULT_SETTINGS = {
   sleepTarget: 8,
   eatTarget: 6,
   gainPerWeek: { min: 0.25, max: 0.5 },
+  reminders: ["20:30", "22:00"], // 未提出の選手に通知する時刻（日本時間）
 };
 export const mergeSettings = s => ({
   ...DEFAULT_SETTINGS, ...(s || {}),
