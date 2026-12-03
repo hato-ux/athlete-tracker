@@ -1,6 +1,7 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { fetchAthleteRecords, fetchPhysical } from "./api.js";
+import { toast } from "./ui.jsx";
+import { fetchAthleteRecords, fetchPhysical, pendingFor, onPending, flushQueue } from "./api.js";
 import { todayKey, addDays, mdw, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, streak, windowAvg, weeklyWeightChange, kcalTarget, FATIGUE, THROW_MAP, byDate, alertsFor, LV_COLOR } from "./model.js";
 import { Header, TabBar, Stat, Bar, Spinner } from "./ui.jsx";
 import { go, setMe } from "./App.jsx";
@@ -21,6 +22,19 @@ export default function PlayerApp({ athlete, settings, route }) {
   const load = useCallback(() => fetchAthleteRecords(athlete.id).then(setRows), [athlete.id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (!phys) fetchPhysical().then(setPhys); }, [phys]);
+  // まだ送れていない記録
+  const [pend, setPend] = useState(() => pendingFor(athlete.id).length);
+  useEffect(() => onPending(() => setPend(pendingFor(athlete.id).length)), [athlete.id]);
+  const [sending, setSending] = useState(false);
+  const sendNow = async () => {
+    setSending(true);
+    const n = await flushQueue();
+    setSending(false);
+    const left = pendingFor(athlete.id).length;
+    setPend(left);
+    toast(left ? "まだ送れませんでした。電波の良い所でもう一度押してください" : `${n}件送りました 👍`);
+    if (!left) load();
+  };
 
   const onSaved = row => {
     setRows(rs => [...(rs || []).filter(r => r.record_date !== row.record_date), row].sort((a, b) => (a.record_date < b.record_date ? -1 : 1)));
@@ -36,6 +50,12 @@ export default function PlayerApp({ athlete, settings, route }) {
   return (
     <>
       <div className="app">
+        {pend > 0 && (
+          <div className="pend-bar">
+            <span>📶 まだ送れていない記録が <b>{pend}件</b> あります（端末には保存済み）</span>
+            <button className="btn sm" disabled={sending} onClick={sendNow}>{sending ? "送信中…" : "今すぐ送る"}</button>
+          </div>
+        )}
         <Header sub={`${g ? g + "年" : ""}${athlete.position ? "・" + athlete.position : ""}　${GOALS[athlete.goal]?.icon || ""}${GOALS[athlete.goal]?.label || ""}`} title={athlete.name}
           onBack={() => go("/")} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
         {!rows ? <Spinner /> :

@@ -1,7 +1,7 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import "./styles.css";
-import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, saveAthlete } from "./api.js";
+import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete } from "./api.js";
 import { gradeOf, mergeSettings, GOALS, POSITIONS, genId, schoolYear } from "./model.js";
 import { Header, Seg, Sheet, ToastHost, toast, Spinner } from "./ui.jsx";
 import PlayerApp from "./PlayerApp.jsx";
@@ -35,8 +35,11 @@ export default function App() {
     reload();
     flushQueue().then(n => n && toast(`未送信だった記録 ${n}件を送りました`));
     const on = () => flushQueue().then(n => n && toast(`未送信だった記録 ${n}件を送りました`));
+    const vis = () => { if (document.visibilityState === "visible") on(); };
     window.addEventListener("online", on);
-    return () => window.removeEventListener("online", on);
+    document.addEventListener("visibilitychange", vis);
+    const iv = setInterval(() => { if (pendingCount()) on(); }, 60000);
+    return () => { window.removeEventListener("online", on); document.removeEventListener("visibilitychange", vis); clearInterval(iv); };
   }, [reload]);
 
   const [a, b] = route;

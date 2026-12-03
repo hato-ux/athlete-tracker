@@ -242,3 +242,6 @@ table.t td.best { background: #e7f4e7; }
 .cd-n{font-size:14px;font-weight:700}.cd-n b{font-size:30px;font-weight:900;margin:0 3px;font-variant-numeric:tabular-nums;color:var(--green,#0a5)}
 .cd-dark .cd-i{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
 .cd-dark .cd-l{color:rgba(255,255,255,.7)}.cd-dark .cd-n{color:#fff}.cd-dark .cd-n b{color:#fff}
+
+.pend-bar{position:sticky;top:0;z-index:30;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff4d6;border-bottom:2px solid #e0a800;padding:10px 14px;font-size:13.5px;font-weight:700;color:#5a4300}
+.pend-bar .btn{flex:none;background:#e0a800;color:#fff;border:0}

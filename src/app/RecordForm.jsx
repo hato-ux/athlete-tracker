@@ -65,13 +65,14 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
   const isPitcher = athlete.position === "投手" || athlete.position === "捕手";
 
   const save = async () => {
+    if (busy) return;
     if (!pos(rec.weight) && !pos(rec.sleep)) { toast("体重か睡眠のどちらかは入れてください"); return; }
     setBusy(true);
     const r = { ...resolve(rec), pain: painOn ? rec.pain : [], saved: true };
     const row = rowFromRecord(athlete, date, r, recKcal(r));
     const ok = await saveRecordRow(row);
     try { localStorage.removeItem(DRAFT(athlete.id, date)); } catch {}
-    toast(ok ? "保存しました 👍" : "通信できないため端末に保存しました。つながったら自動で送ります");
+    toast(ok ? `保存しました 👍（${new Date().toTimeString().slice(0, 5)} 送信を確認）` : "電波が悪く送れませんでした。記録は端末に保存済みで、つながったら自動で送ります");
     setBusy(false);
     onSaved({ ...row, created_at: row.updated_at });
   };
