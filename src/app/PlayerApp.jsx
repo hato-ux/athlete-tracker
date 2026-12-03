@@ -82,7 +82,7 @@ function PlayerHome({ athlete, rows, settings, phys }) {
             <div className="small" style={{ display: "flex", fontWeight: 800 }}><span>摂取カロリー</span><span className="num" style={{ marginLeft: "auto", fontSize: 16 }}>{recKcal(t).toLocaleString()} / {target.toLocaleString()}kcal</span></div>
             <Bar ratio={recKcal(t) / target} gold />
           </div>
-          <MealScore meals={t.meals} snacks={t.snacks} kcalTarget={target} eatTarget={settings.eatTarget} />
+          <MealScore meals={t.meals} snacks={t.snacks} kcalTarget={target} bw={pos(t.weight) ?? (w.now != null ? Math.round(w.now * 10) / 10 : 65)} goal={athlete.goal || "bulk"} />
           <button className="btn ghost block" style={{ marginTop: 12 }} onClick={() => go(`/p/${athlete.id}/rec/${today}`)}>記録を直す・食事を足す</button>
         </div>
       ) : (

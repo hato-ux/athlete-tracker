@@ -219,3 +219,9 @@ table.t td.best { background: #e7f4e7; }
 .ms-snack { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffaf0; border: 1px solid #f0d9a0; }
 .ms-meal svg { width: 100%; height: auto; max-width: 96px; }
 .ms-meal .tiny.muted { font-size: 10px; white-space: nowrap; }
+.pfc { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 6px 0 2px; background: #eeeae0; }
+.pfc i { display: block; height: 100%; }
+.ms-bars { margin-top: 8px; }
+.ms-bar span { width: 62px; }
+.ms-bar em { width: auto; min-width: 82px; }
+.ms-bar em small { font-size: 10px; color: var(--mute); font-weight: 600; }

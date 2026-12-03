@@ -1,26 +1,23 @@
-// 食事の点数とバランスのチャート（朝・昼・夜それぞれ＋1日の合計）
-import { GROUPS, DAY_TARGET, scoreMeal, scoreDay, grade, GRADE_COLOR, round1, mealGroups } from "./mealScore.js";
+// 食事の点数と栄養のチャート（朝・昼・夜それぞれ＋1日の合計）
+import { NUTS, sumNut, dayTargets, mealTargets, ratio, scoreNut, notesFor, grade, GRADE_COLOR } from "./mealScore.js";
 
-const MEAL_TARGET = { staple: 1, main: 1, side: 1, dairy: 0.5, fruit: 0.5 };
-
-// 5角形のレーダーチャート。値は目標に対する割合（1＝目標ちょうど、最大1.5まで表示）
-function Radar({ g, target, size = 120, labels = true, color = "#2d5a2d" }) {
-  const pad = labels ? 26 : 4, R = size / 2 - pad, c = size / 2, MAX = 1.5;
-  const ang = i => -Math.PI / 2 + (i * 2 * Math.PI) / GROUPS.length;
+// 8角形のレーダーチャート。値は目標に対する割合（点線＝目標、外側＝目標の1.5倍）
+function Radar({ t, T, size = 120, labels = true, color = "#2d5a2d" }) {
+  const pad = labels ? 40 : 4, R = size / 2 - pad, c = size / 2, MAX = 1.5, N = NUTS.length;
+  const ang = i => -Math.PI / 2 + (i * 2 * Math.PI) / N;
   const pt = (i, r) => [c + Math.cos(ang(i)) * r, c + Math.sin(ang(i)) * r];
-  const poly = r => GROUPS.map((_, i) => pt(i, r).join(",")).join(" ");
-  const vals = GROUPS.map(x => Math.min(MAX, (g[x.k] || 0) / target[x.k]));
+  const poly = r => NUTS.map((_, i) => pt(i, r).join(",")).join(" ");
+  const vals = NUTS.map(x => Math.min(MAX, Math.max(0, ratio(x.k, t[x.k], T))));
   const shape = vals.map((v, i) => pt(i, (v / MAX) * R).join(",")).join(" ");
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="食事バランスのチャート">
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="栄養のチャート">
       <polygon points={poly(R)} fill="none" stroke="#e3dfd4" />
       <polygon points={poly(R / MAX)} fill="#f3f7f0" stroke="#9fb89a" strokeDasharray="3 3" />
-      {GROUPS.map((_, i) => <line key={i} x1={c} y1={c} x2={pt(i, R)[0]} y2={pt(i, R)[1]} stroke="#eeeae0" />)}
+      {NUTS.map((_, i) => <line key={i} x1={c} y1={c} x2={pt(i, R)[0]} y2={pt(i, R)[1]} stroke="#eeeae0" />)}
       <polygon points={shape} fill={color} fillOpacity=".28" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-      {vals.map((v, i) => { const [x, y] = pt(i, (v / MAX) * R); return <circle key={i} cx={x} cy={y} r="2.5" fill={color} />; })}
-      {labels && GROUPS.map((x, i) => {
-        const [lx, ly] = pt(i, R + 13);
-        return <text key={x.k} x={lx} y={ly + 4} textAnchor="middle" fontSize="10" fontWeight="800" fill={vals[i] >= 1 ? "#1e7a45" : "#6b7268"}>{x.label}</text>;
+      {labels && NUTS.map((x, i) => {
+        const [lx, ly] = pt(i, R + 15);
+        return <text key={x.k} x={lx} y={ly + 4} textAnchor="middle" fontSize="9" fontWeight="800" fill={vals[i] >= 0.95 ? "#1e7a45" : vals[i] >= 0.6 ? "#9a7a10" : "#c0392b"}>{x.label}</text>;
       })}
     </svg>
   );
@@ -36,45 +33,68 @@ function Badge({ s, big }) {
     </div>
   );
 }
+const fmt = (k, v) => (k === "fe" ? v.toFixed(1) : Math.round(v).toLocaleString());
+const tgtTxt = (k, T) => (k === "fatpct" ? `${T.fatpct[0]}〜${T.fatpct[1]}` : fmt(k, T[k]));
 
-export default function MealScore({ meals, snacks, kcalTarget, eatTarget }) {
-  const mealK = Math.round(kcalTarget * 0.25 / 50) * 50;
+export default function MealScore({ meals, snacks, kcalTarget, bw, goal }) {
+  const T = dayTargets(bw || 65, kcalTarget, goal);
+  const MT = mealTargets(T);
   const snackItems = (snacks || []).flatMap(s => s.items || []);
-  const day = scoreDay(meals, snackItems, kcalTarget, eatTarget);
-  const list = [["morning", "朝"], ["lunch", "昼"], ["dinner", "夜"]].map(([id, l]) => ({ ...scoreMeal(meals?.[id]?.items, mealK), id, l }));
-  const sg = mealGroups(snackItems), sk = snackItems.reduce((t, i) => t + (parseFloat(i.kcal) || 0), 0);
-  if (day.score == null) return null;
+  const mealItems = ["morning", "lunch", "dinner"].map(k => meals?.[k]?.items || []);
+  const all = [...mealItems.flat(), ...snackItems];
+  if (!all.length) return null;
+  const day = sumNut(all), dayScore = scoreNut(day, T), dayNotes = notesFor(day, T);
+  const list = [["朝", 0], ["昼", 1], ["夜", 2]].map(([l, i]) => {
+    const it = mealItems[i]; if (!it.length) return { l, empty: true };
+    const t = sumNut(it); return { l, t, s: scoreNut(t, MT), notes: notesFor(t, MT, true).filter(x => !x.startsWith("たんぱく質")) };
+  });
+  const sn = sumNut(snackItems);
+  const e = day.p * 4 + day.f * 9 + day.c * 4;
+  const pc = e ? [day.p * 4, day.f * 9, day.c * 4].map(x => x / e * 100) : [0, 0, 0];
   return (
     <div className="ms">
       <div className="ms-day">
-        <Radar g={day.g} target={DAY_TARGET} size={150} />
+        <Radar t={day} T={T} size={180} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="tiny muted" style={{ fontWeight: 800 }}>1日の合計（朝・昼・夜・補食）</div>
-          <Badge s={day.score} big />
-          <div className="small" style={{ marginTop: 4 }}><b className="num" style={{ fontSize: 16 }}>{Math.round(day.k).toLocaleString()}</b> / {kcalTarget.toLocaleString()}kcal・{day.eats}回</div>
-          <div className="ms-bars">
-            {GROUPS.map(x => (
-              <div key={x.k} className="ms-bar"><span>{x.label}</span><i><b style={{ width: `${Math.min(100, day.g[x.k] / DAY_TARGET[x.k] * 100)}%`, background: day.g[x.k] >= DAY_TARGET[x.k] ? "#1e9e5a" : day.g[x.k] >= DAY_TARGET[x.k] * 0.6 ? "#d4a20f" : "#d63a2f" }} /></i><em>{round1(day.g[x.k])}/{DAY_TARGET[x.k]}</em></div>
-            ))}
+          <Badge s={dayScore} big />
+          <div className="small" style={{ marginTop: 4 }}><b className="num" style={{ fontSize: 16 }}>{Math.round(day.kcal).toLocaleString()}</b> / {kcalTarget.toLocaleString()}kcal</div>
+          <div className="pfc" title="エネルギーの内訳">
+            <i style={{ width: pc[0] + "%", background: "#c0392b" }} /><i style={{ width: pc[1] + "%", background: "#d4a20f" }} /><i style={{ width: pc[2] + "%", background: "#2d5a2d" }} />
           </div>
+          <div className="tiny muted">たんぱく質{Math.round(pc[0])}%・脂質{Math.round(pc[1])}%・炭水化物{Math.round(pc[2])}%</div>
         </div>
       </div>
-      {day.notes.length > 0 && <div className="small ms-note">● {day.notes.slice(0, 3).join("　● ")}</div>}
+      <div className="ms-bars">
+        {NUTS.map(x => {
+          const r = ratio(x.k, day[x.k], T);
+          return (
+            <div key={x.k} className="ms-bar">
+              <span>{x.label}</span>
+              <i><b style={{ width: `${Math.min(100, r * 100)}%`, background: r >= 0.95 ? "#1e9e5a" : r >= 0.6 ? "#d4a20f" : "#d63a2f" }} /></i>
+              <em>{fmt(x.k, day[x.k])}<small> / {tgtTxt(x.k, T)}{x.unit}</small></em>
+            </div>
+          );
+        })}
+      </div>
+      {dayNotes.length > 0 && <div className="small ms-note">● {dayNotes.slice(0, 3).join("　● ")}</div>}
 
       <div className="ms-meals">
         {list.map(m => (
-          <div key={m.id} className="ms-meal">
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}><b>{m.l}</b>{m.score != null && <span className="tiny muted" style={{ marginLeft: "auto" }}>{Math.round(m.k)}kcal</span>}</div>
-            {m.score == null ? <div className="tiny muted" style={{ padding: "26px 0", textAlign: "center" }}>記録なし</div> : <>
-              <Badge s={m.score} />
-              <div style={{ display: "flex", justifyContent: "center" }}><Radar g={m.g} target={MEAL_TARGET} size={96} labels={false} /></div>
-              <div className="tiny" style={{ color: m.notes.length ? "#b5651d" : "#1e7a45", fontWeight: 700, minHeight: 28 }}>{m.notes.length ? m.notes[0] : "バランス◎"}</div>
+          <div key={m.l} className="ms-meal">
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}><b>{m.l}</b>{!m.empty && <span className="tiny muted" style={{ marginLeft: "auto" }}>{Math.round(m.t.kcal)}kcal</span>}</div>
+            {m.empty ? <div className="tiny muted" style={{ padding: "26px 0", textAlign: "center" }}>記録なし</div> : <>
+              <Badge s={m.s} />
+              <div style={{ display: "flex", justifyContent: "center" }}><Radar t={m.t} T={MT} size={96} labels={false} /></div>
+              <div className="tiny" style={{ fontWeight: 800, color: m.t.p >= MT.p ? "#1e7a45" : "#c0392b" }}>たんぱく質 {Math.round(m.t.p)}g{m.t.p >= MT.p ? " ✓" : `（目標${MT.p}g）`}</div>
+              <div className="tiny" style={{ color: m.notes.length ? "#b5651d" : "#1e7a45", fontWeight: 700, minHeight: 28 }}>{m.notes.length ? m.notes[0] : "栄養◎"}</div>
             </>}
           </div>
         ))}
       </div>
-      <div className="small ms-snack"><b>補食</b>{snackItems.length ? <> {Math.round(sk)}kcal・{snackItems.map(i => i.name).join("、")}{sg.sweet >= 1 ? <span className="tag" style={{ background: "#fbeee0", color: "#b5651d", marginLeft: 4 }}>お菓子多め</span> : ""}</> : <span className="muted"> なし（練習前後におにぎり・牛乳などを）</span>}</div>
-      <div className="tiny muted" style={{ marginTop: 6 }}>チャートは主食・主菜・副菜・乳製品・果物を、目標の量（点線＝目標）と比べたものです。1食の目安 {mealK}kcal。</div>
+      <div className="small ms-snack"><b>補食</b>{snackItems.length ? <> {Math.round(sn.kcal)}kcal・たんぱく質{Math.round(sn.p)}g・炭水化物{Math.round(sn.c)}g</> : <span className="muted"> なし（練習前後におにぎり・牛乳などを）</span>}</div>
+      {day.unknownKcal > 0 && <div className="tiny" style={{ color: "#b5651d", marginTop: 4 }}>※リストにない食べ物（{Math.round(day.unknownKcal)}kcal分）は栄養素に入っていません。</div>}
+      <div className="tiny muted" style={{ marginTop: 6 }}>目標は体重{bw || 65}kgで計算（たんぱく質 体重×{goal === "bulk" || !goal ? "2.0" : "1.6"}g・炭水化物 体重×6g・脂質はエネルギーの20〜30%、カルシウム・鉄・食物繊維・ビタミンCは食事摂取基準の15〜17歳男性）。1食の目安は1日の4分の1、たんぱく質は1食20g以上。栄養素：日本食品標準成分表2020年版（八訂）から引用（料理は材料から推定）。</div>
     </div>
   );
 }
