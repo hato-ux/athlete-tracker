@@ -13,6 +13,38 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // 画面が真っ白のままのとき：エラー内容とリセットボタンを出す
+      window.__errs = [];
+      addEventListener("error", function (e) { __errs.push((e.message || "") + " " + (e.filename || "").split("/").pop() + ":" + (e.lineno || "")); });
+      addEventListener("unhandledrejection", function (e) { __errs.push("promise: " + (e.reason && (e.reason.message || e.reason))); });
+      window.__hardReset = function () {
+        var done = function () { location.replace(location.pathname + "?r=" + Date.now()); };
+        try {
+          var ps = [];
+          if (navigator.serviceWorker) ps.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) ps.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(ps).then(done, done);
+        } catch (e) { done(); }
+      };
+      // 更新の確認：アプリを開くたび・画面に戻るたびに新しい版を確認し、入れ替わったら1回だけ読み直す
+      if (navigator.serviceWorker) {
+        var had = !!navigator.serviceWorker.controller, reloaded = false;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (!had || reloaded) { had = true; return; }
+          reloaded = true; location.reload();
+        });
+        var check = function () { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {}); };
+        document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") check(); });
+        setInterval(check, 30 * 60 * 1000);
+      }
+      setTimeout(function () {
+        var r = document.getElementById("root");
+        if (r && !r.children.length) {
+          r.innerHTML = '<div style="font-family:sans-serif;padding:32px 20px;max-width:520px;margin:0 auto"><h2 style="margin:0 0 10px">画面を読み込めませんでした</h2><p style="color:#555;line-height:1.7">下のボタンで古いデータを消して開き直してください。</p><button onclick="__hardReset()" style="font-size:17px;font-weight:700;padding:14px 18px;border-radius:12px;border:0;background:#1c3a1c;color:#fff;width:100%">リセットして開き直す</button><pre style="white-space:pre-wrap;font-size:12px;color:#a00;margin-top:18px">' + (window.__errs.join("\n") || "（エラー情報なし）").replace(/</g, "&lt;") + '</pre></div>';
+        }
+      }, 5000);
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
