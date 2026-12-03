@@ -411,6 +411,14 @@ function Settings({ settings, setSettings, roster, reload }) {
           <button className="chip" onClick={() => setS({ ...s, remindYesterday: "" })}>送らない</button>
           <div className="tiny muted" style={{ width: "100%" }}>押すと前の日の記録画面が開き、そのまま入れられます。</div>
         </div>
+        {[["remindMorning", "今朝の分（体重・睡眠・朝食）が足りない選手に通知", "08:00"], ["remindDay", "今日の分（体重・睡眠・朝昼夕食）が足りない選手に通知", "21:00"]].map(([k, lab]) => (
+          <div key={k} className="field" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <label style={{ margin: 0 }}>{lab}</label>
+            <input type="time" className="input" step="900" value={s[k] || ""} onChange={e => setS({ ...s, [k]: e.target.value })} style={{ maxWidth: 140 }} />
+            <button className="chip" onClick={() => setS({ ...s, [k]: "" })}>送らない</button>
+          </div>
+        ))}
+        <div className="tiny muted" style={{ marginTop: -4, marginBottom: 10 }}>足りない項目（例：体重・朝食）を通知に書いて送ります。トップ画面にも同じ人が出ます。</div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn" disabled={busy} onClick={save}>{busy ? "保存中…" : "保存する"}</button>
           <button className="btn ghost" onClick={() => setS(mergeSettings(DEFAULT_SETTINGS))}>初期値に戻す</button>

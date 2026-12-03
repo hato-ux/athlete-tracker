@@ -1,7 +1,7 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import "./styles.css";
-import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted } from "./api.js";
+import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted, fetchDayRows } from "./api.js";
 import { setLearned } from "./foodText.js";
 setLearned(cachedAlias());
 import { gradeOf, mergeSettings, GOALS, POSITIONS, genId, schoolYear, todayKey, addDays, mdw } from "./model.js";
@@ -53,7 +53,7 @@ export default function App() {
       : loaded ? <NotFound /> : <Spinner />;
   } else if (a === "p") view = <PlayerSelect roster={roster} loaded={loaded} onAdded={reload} />;
   else if (a === "c") view = <CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} />;
-  else view = <Top roster={roster} />;
+  else view = <Top roster={roster} settings={settings} />;
   return <>{view}<ToastHost /></>;
 }
 
@@ -67,19 +67,61 @@ function NotFound() {
   );
 }
 
-function Top({ roster }) {
-  // 昨日の記録がまだの選手（1・2年）
-  const yday = addDays(todayKey(), -1);
+const MEAL_JA = { morning: "朝食", lunch: "昼食", dinner: "夕食" };
+// まだの人の一覧（トップ画面）
+function MissPanel({ title, okText, people, total, foot, onPick }) {
+  if (!total) return null;
+  return (
+    <div className={"yday" + (people.length ? "" : " ok")}>
+      <div className="yday-h">
+        {people.length ? <>⚠️ {title}</> : <>✅ {okText}</>}
+        <span className="yday-n">{total - people.length}/{total}人</span>
+      </div>
+      {people.length > 0 && <>
+        <div className="yday-names">
+          {people.map(p => (
+            <button key={p.a.id} onClick={() => onPick(p.a)}>
+              {p.a.name}{p.miss && p.miss.length < 5 ? <small>{p.miss.join("・")}</small> : null}
+            </button>
+          ))}
+        </div>
+        <div className="yday-foot">{foot}</div>
+      </>}
+    </div>
+  );
+}
+
+function Top({ roster, settings }) {
+  const today = todayKey(), yday = addDays(today, -1);
   const [subIds, setSubIds] = useState(null);
+  const [todayRows, setTodayRows] = useState(null);
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const [hour, setHour] = useState(nowMin);
   useEffect(() => {
-    const f = () => fetchSubmitted(yday).then(setSubIds);
+    const f = () => { setHour(nowMin()); fetchSubmitted(yday).then(setSubIds); fetchDayRows(today).then(setTodayRows); };
     f();
     const vis = () => document.visibilityState === "visible" && f();
     document.addEventListener("visibilitychange", vis);
-    return () => document.removeEventListener("visibilitychange", vis);
-  }, [yday]);
-  const targets = roster.filter(a => [1, 2].includes(gradeOf(a)));
-  const notYet = subIds ? targets.filter(a => !subIds.includes(a.id)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja")) : null;
+    const iv = setInterval(f, 5 * 60 * 1000);
+    return () => { document.removeEventListener("visibilitychange", vis); clearInterval(iv); };
+  }, [yday, today]);
+  const targets = roster.filter(a => [1, 2].includes(gradeOf(a))).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"));
+  // 昨日
+  const ydayMiss = subIds ? targets.filter(a => !subIds.includes(a.id)).map(a => ({ a })) : null;
+  // 今日：8時からは朝の分（体調・体重・睡眠・朝食）、21時からは1日分（＋昼食・夕食）
+  const hm = (t, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t ?? d); return m ? +m[1] * 60 + +m[2] : null; };
+  const tDay = hm(settings?.remindDay, "21:00") ?? 21 * 60, tMorn = hm(settings?.remindMorning, "08:00") ?? 8 * 60;
+  const mode = hour >= tDay ? "day" : hour >= tMorn ? "morning" : null;
+  const todayMiss = mode && todayRows ? targets.map(a => {
+    const r = todayRows.find(x => x.id === a.id);
+    if (!r) return { a, miss: ["未記録"] };
+    const miss = [];
+    if (!r.w) miss.push("体重");
+    if (!r.s) miss.push("睡眠");
+    (mode === "day" ? ["morning", "lunch", "dinner"] : ["morning"]).forEach(k => { if (!r.m.includes(k)) miss.push(MEAL_JA[k]); });
+    return miss.length ? { a, miss } : null;
+  }).filter(Boolean) : null;
+  const open = d => a => { setMe(a.id); go(`/p/${a.id}/rec${d === today ? "" : "/" + d}`); };
   return (
     <div className="top">
       <div style={{ maxWidth: 520, margin: "0 auto", width: "100%" }}>
@@ -87,19 +129,15 @@ function Top({ roster }) {
         <div className="brand">KANTO GAKUEN BASEBALL</div>
         <h1>コンディション<br />管理</h1>
         <Countdown dark />
-        {notYet && targets.length > 0 && (
-          <div className={"yday" + (notYet.length ? "" : " ok")}>
-            <div className="yday-h">
-              {notYet.length ? <>⚠️ {mdw(yday)}（昨日）の記録がまだの人</> : <>✅ {mdw(yday)}（昨日）は全員記録できました</>}
-              <span className="yday-n">{targets.length - notYet.length}/{targets.length}人</span>
-            </div>
-            {notYet.length > 0 && <>
-              <div className="yday-names">
-                {notYet.map(a => <button key={a.id} onClick={() => { setMe(a.id); go(`/p/${a.id}/rec/${yday}`); }}>{a.name}</button>)}
-              </div>
-              <div className="yday-foot">自分の名前を押すと、昨日の記録をそのまま入れられます</div>
-            </>}
-          </div>
+        {todayMiss && (
+          <MissPanel total={targets.length} people={todayMiss} onPick={open(today)}
+            title={mode === "day" ? "今日の記録がそろっていない人" : "今朝の記録がまだの人"}
+            okText={mode === "day" ? "今日は全員そろいました" : "今朝は全員記録できました"}
+            foot={mode === "day" ? "名前を押すと今日の記録が開きます。足りない食事・体重・睡眠を入れよう" : "朝のうちに 体調・体重・睡眠・朝食 を入れよう。名前を押すと今日の記録が開きます"} />
+        )}
+        {ydayMiss && ydayMiss.length > 0 && (
+          <MissPanel total={targets.length} people={ydayMiss} onPick={open(yday)}
+            title={`${mdw(yday)}（昨日）の記録がまだの人`} okText="" foot="名前を押すと、昨日の記録をそのまま入れられます" />
         )}
         <button className="choice" onClick={() => go("/p")}>
           <b>⚾ 選手</b><span>自分の名前を選んで、今日の記録をつける</span>

@@ -267,3 +267,13 @@ export async function fetchSubmitted(day) {
   try { const rows = await sb(`records?select=athlete_id&record_date=eq.${day}&saved=eq.true`); const ids = rows.map(r => r.athlete_id); cacheSet(key, ids); return ids; }
   catch { return cacheGet(key, null); }
 }
+
+// その日の記録（トップ画面の「まだの人」用。体重・睡眠・食事の有無だけ使う）
+export async function fetchDayRows(day) {
+  const key = "kgf2_day_" + day;
+  try {
+    const rows = await sb(`records?select=athlete_id,weight,sleep,meals,saved&record_date=eq.${day}&saved=eq.true`);
+    const slim = rows.map(r => ({ id: r.athlete_id, w: r.weight > 0, s: r.sleep > 0, m: ["morning", "lunch", "dinner"].filter(k => (r.meals?.[k]?.items || []).length > 0 || Number(r.meals?.[k]?.kcal) > 0) }));
+    cacheSet(key, slim); return slim;
+  } catch { return cacheGet(key, null); }
+}
