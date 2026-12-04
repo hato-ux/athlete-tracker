@@ -54,7 +54,9 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
   const partial = !mealItems[2].length;
   const kT = partial ? T.kcal * Math.max(1, done) / 3 : T.kcal;
   const pen = bulk ? kcalPenalty(day.kcal, kT) : 0;
-  const dayScore = Math.max(0, scoreNut(day, T) - pen);
+  // 増量の選手は1日4,000kcalを超えていなければA以上にしない（最高69点＝B）
+  const capB = bulk && day.kcal <= KCAL_RED;
+  const dayScore = Math.min(capB ? 69 : 100, Math.max(0, scoreNut(day, T) - pen));
   const list = [["朝", 0], ["昼", 1], ["夜", 2]].map(([l, i]) => {
     const it = mealItems[i]; if (!it.length) return { l, empty: true };
     const t = sumNut(it); return { l, t, s: Math.max(0, scoreNut(t, MT) - (bulk ? Math.round(kcalPenalty(t.kcal, MT.kcal) / 2) : 0)), notes: notesFor(t, MT, true).filter(x => !x.startsWith("たんぱく質")) };
@@ -70,6 +72,7 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
           <div className="tiny muted" style={{ fontWeight: 800 }}>1日の合計（朝・昼・夜・補食）</div>
           <Badge s={dayScore} big />
           <div className="small" style={{ marginTop: 4 }}><b className="num" style={{ fontSize: 16, color: kcalColor(day.kcal) }}>{Math.round(day.kcal).toLocaleString()}</b> / {kcalTarget.toLocaleString()}kcal</div>
+          {capB && pen === 0 && <div className="ms-pen">⚠ 4,000kcalを超えるまではB以下です</div>}
           {pen > 0 && <div className="ms-pen">⚠ カロリー不足で <b>−{pen}点</b>{partial ? `（夕食前：${done}食分の目標${Math.round(kT).toLocaleString()}kcalで判定）` : `（目標の${Math.round(day.kcal / kT * 100)}%）`}</div>}
           <div className="pfc" title="エネルギーの内訳">
             <i style={{ width: pc[0] + "%", background: "#c0392b" }} /><i style={{ width: pc[1] + "%", background: "#d4a20f" }} /><i style={{ width: pc[2] + "%", background: "#2d5a2d" }} />

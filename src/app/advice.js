@@ -121,6 +121,7 @@ export function dailyAdvice({ rec, meals, snacks, plan, settings, avg7 }) {
     const done = ["morning", "lunch", "dinner"].filter(k => (meals?.[k]?.items || []).length).length;
     const kT = (meals?.dinner?.items || []).length ? plan.kcal : plan.kcal * Math.max(1, done) / 3;
     score -= kcalPenalty(t.kcal, kT);
+    if (t.kcal <= 4000) score = Math.min(score, 69); // 4,000kcalを超えていなければA以上にしない
   }
   const improve = items.length ? improvePlan(meals, snacks, plan, t) : null;
   return { score: Math.max(0, Math.round(score)), alert, improve, tips: tips.slice(0, 3).map(x => x.t), content: content.slice(0, 4).map(x => x.t), family: items.length ? familyAsks(meals, snacks, plan, t, !!alert) : [], good, t };
