@@ -23,7 +23,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .num { font-family: "Barlow Condensed", "Noto Sans JP", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 
-.app { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: 86px; }
+.app { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 .app.wide { max-width: 880px; }
 
 /* ヘッダー */
@@ -73,8 +73,8 @@ button { cursor: pointer; }
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: center; z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
 .tabbar .in { display: flex; width: 100%; max-width: 560px; }
 .app.wide ~ .tabbar .in, .tabbar.wide .in { max-width: 880px; }
-.tabbar button { flex: 1; background: none; border: 0; padding: 8px 0 10px; font-size: 11px; font-weight: 800; color: var(--mute); display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.tabbar button .i { font-size: 20px; line-height: 1; }
+.tabbar button { flex: 1; min-width: 0; background: none; border: 0; padding: 11px 0 13px; font-size: 12px; font-weight: 800; color: var(--mute); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tabbar button .i { font-size: 26px; line-height: 1; }
 .tabbar button[aria-current="page"] { color: var(--green); }
 .tabbar button[aria-current="page"] .i { transform: scale(1.1); }
 .tabbar .badge { background: var(--red); color: #fff; border-radius: 999px; font-size: 10px; padding: 0 5px; margin-left: 2px; }
@@ -311,7 +311,7 @@ table.t td.best { background: #e7f4e7; }
 .chat-rt{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.chat-rt small{font-size:11px;color:var(--mute)}
 .chat-rt em{font-style:normal;background:#06c755;color:#fff;font-size:11px;font-weight:900;border-radius:10px;padding:1px 7px}
 .chat-sec{font-size:12px;font-weight:900;color:var(--mute);padding:10px 14px 6px;background:var(--soft)}
-.chat-room-page{display:flex;flex-direction:column;height:calc(100dvh - 190px - env(safe-area-inset-bottom));min-height:420px;background:#8cabd8}
+.chat-room-page{display:flex;flex-direction:column;height:calc(100dvh - 206px - env(safe-area-inset-bottom));min-height:420px;background:#8cabd8}
 .chat-top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
 .chat-top b{font-size:16px}
 .chat-name{display:flex;align-items:center;gap:6px;padding:6px 12px;background:#fff8e1;font-size:12.5px;font-weight:800}.chat-name .input{max-width:160px;padding:4px 8px;min-height:30px}
@@ -362,4 +362,5 @@ table.t td.best { background: #e7f4e7; }
 .art-body b{background:linear-gradient(transparent 62%,rgba(234,190,60,.45) 62%)}
 .input.art-edit{min-height:320px;height:320px;padding:10px 12px;font-size:15.5px;line-height:1.8;resize:vertical}
 .tabbar button > span:last-child{white-space:nowrap}
-.tabbar button.long > span:last-child{font-size:9.5px;letter-spacing:-.04em}
+.tabbar button.long > span:last-child{font-size:10.5px;letter-spacing:-.05em}
+.tabbar button[aria-current="page"]{background:linear-gradient(var(--green),var(--green)) top center/36px 3px no-repeat}
