@@ -1,6 +1,6 @@
 import Countdown from "./Countdown.jsx";
 import { CoachLock } from "./Chat.jsx";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, lazy, Suspense } from "react";
 import "./styles.css";
 import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted, fetchDayRows } from "./api.js";
 import { setLearned } from "./foodText.js";
@@ -8,7 +8,8 @@ setLearned(cachedAlias());
 import { gradeOf, mergeSettings, GOALS, POSITIONS, genId, schoolYear, todayKey, addDays, mdw } from "./model.js";
 import { Header, Seg, Sheet, ToastHost, toast, Spinner } from "./ui.jsx";
 import PlayerApp from "./PlayerApp.jsx";
-import CoachApp from "./CoachApp.jsx";
+const CoachApp = lazy(() => import("./CoachApp.jsx").catch(() => { location.reload(); return new Promise(() => {}); })); // 更新直後で古いファイルが無いときは開き直す
+// // 指導者画面は開いたときだけ読み込む（選手の起動を軽く）
 
 // ---- かんたんなルーター（#/... ）。戻るボタンが効くようにハッシュで画面を持つ ----
 function useRoute() {
@@ -80,7 +81,7 @@ export default function App() {
     view = athlete ? <PlayerApp athlete={athlete} settings={settings} route={route} onRosterChange={reload} />
       : loaded ? <NotFound /> : <Spinner />;
   } else if (a === "p") view = <PlayerSelect roster={roster} loaded={loaded} onAdded={reload} />;
-  else if (a === "c") view = <CoachLock><CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} /></CoachLock>;
+  else if (a === "c") view = <CoachLock><Suspense fallback={<div className="page"><Spinner /></div>}><CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} /></Suspense></CoachLock>;
   else view = <Top roster={roster} settings={settings} />;
   return <>{view}<ToastHost /></>;
 }
