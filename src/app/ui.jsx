@@ -93,7 +93,7 @@ export const Spinner = () => <div className="spinner" aria-label="読み込み�
 // ---- 横にスライドできる折れ線グラフ（タップで日付と数値） ----
 // labels: ツールチップ用の表示（例 2026/11/28）, axis: 軸ラベル（例 11/28）
 // series: [{key,label,color,values,dash?,counts?}]
-export function Chart({ labels, axis, series, unit = "", height = 160, step = 34, digits = 1, refLine = null, refLabel, band = null, fill = false, empty = "データが2件以上になるとグラフが出ます" }) {
+export function Chart({ labels, axis, series, unit = "", height = 160, step = 34, digits = 1, refLine = null, refLabel, band = null, fill = false, low = null, lowLabel, empty = "データが2件以上になるとグラフが出ます" }) {
   const [sel, setSel] = useState(null);
   const [cw, setCw] = useState(0);
   const box = useRef(null);
@@ -111,7 +111,7 @@ export function Chart({ labels, axis, series, unit = "", height = 160, step = 34
   if (n < 2 || pts.length < 2) return <div className="empty">{empty}</div>;
   const AX = 34, T = 10, B = 22, PX = 12, H = height;
   const PW = Math.max(cw || 0, (n - 1) * step + PX * 2);
-  const extra = [refLine, band?.[0], band?.[1]].filter(v => v != null);
+  const extra = [refLine, low, band?.[0], band?.[1]].filter(v => v != null);
   let min = Math.min(...pts, ...extra), max = Math.max(...pts, ...extra);
   const pd = (max - min) * 0.12 || 1; min -= pd; max += pd;
   const x = i => PX + (i / (n - 1)) * (PW - PX * 2);
@@ -131,6 +131,11 @@ export function Chart({ labels, axis, series, unit = "", height = 160, step = 34
           <svg width={PW} height={H} style={{ display: "block", touchAction: "pan-x" }}>
             {band && <rect x={0} width={PW} y={y(band[1])} height={Math.max(0, y(band[0]) - y(band[1]))} fill="#1e9e5a" opacity=".08" />}
             {ticks.map((t, i) => <line key={i} x1={0} x2={PW} y1={y(t)} y2={y(t)} stroke="#ece9e0" />)}
+            {low != null && <>
+              <rect x={0} width={PW} y={y(low)} height={Math.max(0, H - B - y(low))} fill="#d63a2f" opacity=".07" />
+              <line x1={0} x2={PW} y1={y(low)} y2={y(low)} stroke="#d63a2f" strokeDasharray="3 3" opacity=".7" />
+              {lowLabel && <text x={PW - 4} y={y(low) + 12} fontSize="10" textAnchor="end" fill="#d63a2f" fontWeight="700">{lowLabel}</text>}
+            </>}
             {refLine != null && <>
               <line x1={0} x2={PW} y1={y(refLine)} y2={y(refLine)} stroke="#1e9e5a" strokeDasharray="5 4" />
               {refLabel && <text x={PW - 4} y={y(refLine) - 4} fontSize="10" textAnchor="end" fill="#1e9e5a" fontWeight="700">{refLabel}</text>}
@@ -146,7 +151,7 @@ export function Chart({ labels, axis, series, unit = "", height = 160, step = 34
                 <g key={s.key}>
                   {fill && !s.dash && p.length > 1 && <path d={`${d} L${p[p.length - 1][0]} ${H - B} L${p[0][0]} ${H - B} Z`} fill={s.color} opacity=".08" />}
                   <path d={d} fill="none" stroke={s.color} strokeWidth={s.dash ? 1.5 : 2.2} strokeDasharray={s.dash ? "4 3" : undefined} strokeLinejoin="round" />
-                  {!s.dash && p.map(q => <circle key={q[2]} cx={q[0]} cy={q[1]} r={sel === q[2] ? 5 : n > 60 ? 2 : 3} fill={s.color} stroke={sel === q[2] ? "#fff" : "none"} strokeWidth="1.5" />)}
+                  {!s.dash && p.map(q => <circle key={q[2]} cx={q[0]} cy={q[1]} r={sel === q[2] ? 5 : n > 60 ? 2.5 : 3.5} fill={(low != null && s.values[q[2]] <= low) ? "#d63a2f" : s.color} stroke={sel === q[2] ? "#fff" : "none"} strokeWidth="1.5" />)}
                 </g>
               );
             })}

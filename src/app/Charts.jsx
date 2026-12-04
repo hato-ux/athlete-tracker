@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { todayKey, addDays, md, slash, toRecord, recKcal, eatCount, pos, kcalTarget, FATIGUE, THROW_MAP, PAIN_LEVELS, mdw, avg, daysBetween } from "./model.js";
-import { Chart, Legend, Seg, Stat, kcalColor } from "./ui.jsx";
+import { Chart, Legend, Seg, Stat, kcalColor, KCAL_RED } from "./ui.jsx";
 import { isProtein } from "./RecordForm.jsx";
 
 // 期間内の日付ごとの系列（記録のない日は null）
@@ -61,7 +61,7 @@ export function ConditionCharts({ athlete, rows, settings }) {
       </div>
       <div className="card">
         <h2>🍚 摂取カロリー</h2>
-        <Chart labels={S.kc.days.map(lab)} axis={S.kc.days.map(ax)} unit="kcal" digits={0} refLine={target} refLabel={`目標${target}`} fill
+        <Chart labels={S.kc.days.map(lab)} axis={S.kc.days.map(ax)} unit="kcal" digits={0} refLine={target} refLabel={`目標${target}`} low={KCAL_RED} lowLabel={`${KCAL_RED.toLocaleString()}以下`} fill
           series={[{ key: "k", label: "", color: "#d4a20f", values: S.kc.values }]} />
       </div>
       <div className="card">
