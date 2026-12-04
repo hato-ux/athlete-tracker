@@ -1,4 +1,4 @@
-// 部員連絡（LINEのようなトーク）。選手は4桁の番号、指導者は合言葉でログイン
+// 部員連絡（LINEのようなトーク）。選手は4桁の番号、指導者も4桁の番号でログイン
 import { useEffect, useRef, useState, useCallback } from "react";
 import { chatCall, chatToken, setChatToken } from "./api.js";
 import { Spinner, toast } from "./ui.jsx";
@@ -12,31 +12,31 @@ function Gate({ id, coach, onToken }) {
   const [pin, setPin] = useState(""), [pin2, setPin2] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   useEffect(() => { chatCall("status", { id }).then(r => setHas(r.hasPin)).catch(() => setHas(true)); }, [id]);
-  const ok = coach ? pin.length >= 4 : /^\d{4}$/.test(pin);
+  const ok = /^\d{4}$/.test(pin);
   const go = async () => {
     setErr("");
-    if (!has && pin !== pin2) return setErr(coach ? "合言葉が一致しません" : "番号が一致しません");
+    if (!has && pin !== pin2) return setErr("番号が一致しません");
     setBusy(true);
     try { const r = await chatCall(has ? "login" : "setpin", { id, pin }); setChatToken(id, r.token); onToken(r.token); }
     catch (e) { setErr(e.message); }
     setBusy(false);
   };
   if (has == null) return <Spinner />;
-  const lab = coach ? "合言葉" : "4桁の番号";
+  const lab = coach ? "指導者用の4桁の番号" : "4桁の番号";
   return (
     <div className="card chat-gate">
       <h2>💬 連絡{has ? `：${lab}を入れる` : `：${lab}を決める`}</h2>
       <div className="small muted" style={{ lineHeight: 1.7, marginBottom: 10 }}>
         {has ? `連絡を見るには${lab}が必要です。` : coach
-          ? "指導者用の合言葉を決めてください（4文字以上）。ほかの指導者にも同じ合言葉を伝えてください。"
+          ? "指導者用の4桁の番号を決めてください。ほかの指導者にも同じ番号を伝えてください。"
           : "自分だけの4桁の番号を決めてください。ほかの人に教えないこと。忘れたら指導者に言えばリセットできます。"}
       </div>
-      <input className="input" type={coach ? "password" : "tel"} inputMode={coach ? undefined : "numeric"} maxLength={coach ? 32 : 4} placeholder={lab} value={pin}
-        onChange={e => setPin(coach ? e.target.value : e.target.value.replace(/\D/g, "").slice(0, 4))} onKeyDown={e => e.key === "Enter" && has && ok && go()} style={{ letterSpacing: coach ? 0 : 8, fontSize: 22, textAlign: "center" }} />
-      {!has && <input className="input" type={coach ? "password" : "tel"} inputMode={coach ? undefined : "numeric"} maxLength={coach ? 32 : 4} placeholder="もう一度" value={pin2}
-        onChange={e => setPin2(coach ? e.target.value : e.target.value.replace(/\D/g, "").slice(0, 4))} style={{ letterSpacing: coach ? 0 : 8, fontSize: 22, textAlign: "center", marginTop: 8 }} />}
+      <input className="input" type="tel" inputMode="numeric" maxLength={4} placeholder={lab} value={pin}
+        onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} onKeyDown={e => e.key === "Enter" && has && ok && go()} style={{ letterSpacing: 8, fontSize: 22, textAlign: "center" }} />
+      {!has && <input className="input" type="tel" inputMode="numeric" maxLength={4} placeholder="もう一度" value={pin2}
+        onChange={e => setPin2(e.target.value.replace(/\D/g, "").slice(0, 4))} style={{ letterSpacing: 8, fontSize: 22, textAlign: "center", marginTop: 8 }} />}
       {err && <div className="small" style={{ color: "var(--red)", fontWeight: 800, marginTop: 8 }}>{err}</div>}
-      <button className="btn block" style={{ marginTop: 12 }} disabled={!ok || busy} onClick={go}>{busy ? "確認中…" : has ? "ひらく" : "この" + (coach ? "合言葉" : "番号") + "にする"}</button>
+      <button className="btn block" style={{ marginTop: 12 }} disabled={!ok || busy} onClick={go}>{busy ? "確認中…" : has ? "ひらく" : "この番号にする"}</button>
     </div>
   );
 }
