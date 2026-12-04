@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { todayKey, addDays, toRecord, pos, avg, MEALS, eatCount, daysBetween, buildPidResolver, physicalFor, phySet, kcalTarget } from "./model.js";
 import { sumNut } from "./mealScore.js";
+import { bodyPlan } from "./advice.js";
 import { cachedRoster } from "./api.js";
 import { isProtein } from "./RecordForm.jsx";
 
@@ -52,9 +53,14 @@ export function lifeEval(athlete, rows, phys, settings, today = todayKey()) {
     const bwL = [...recent].reverse().map(x => pos(x.rec.weight)).find(v => v != null) ?? 65;
     const pT = Math.round(bwL * 2);
     const kA = avg(N.map(n => n.kcal)), pA = avg(N.map(n => n.p));
-    const s1 = Math.round(clamp(kA / kT, 0, 1) * 15), s2 = Math.round(clamp(pA / pT, 0, 1) * 15);
-    parts.push({ k: "meal", label: "食事", score: s1 + s2, max: 30, val: `${Math.round(kA).toLocaleString()}kcal・P${Math.round(pA)}g`,
-      comment: `1日の平均 ${Math.round(kA).toLocaleString()}kcal（目標${kT.toLocaleString()}kcal・${Math.round(kA / kT * 100)}%）、たんぱく質${Math.round(pA)}g（目標${pT}g＝体重×2.0g・${Math.round(pA / pT * 100)}%）。` });
+    // 増量の選手はカロリー不足を大きく減点（95%未満から急に下がり、55%以下は0点。70%未満なら食事全体を最大10点に）
+    const bulkP = !bodyPlan(athlete, phys, settings, bwL).cut && (athlete.goal || "bulk") === "bulk";
+    const kr = kA / kT;
+    const s1 = bulkP ? (kr >= 0.95 ? 15 : Math.round(15 * clamp((kr - 0.55) / 0.4, 0, 1))) : Math.round(clamp(kr, 0, 1) * 15);
+    const s2 = Math.round(clamp(pA / pT, 0, 1) * 15);
+    const mealSc = bulkP && kr < 0.7 ? Math.min(10, s1 + s2) : s1 + s2;
+    parts.push({ k: "meal", label: "食事", score: mealSc, max: 30, val: `${Math.round(kA).toLocaleString()}kcal・P${Math.round(pA)}g`,
+      comment: `1日の平均 ${Math.round(kA).toLocaleString()}kcal（目標${kT.toLocaleString()}kcal・${Math.round(kA / kT * 100)}%）、たんぱく質${Math.round(pA)}g（目標${pT}g＝体重×2.0g・${Math.round(pA / pT * 100)}%）。${bulkP && kr < 0.95 ? "増量中なのでカロリー不足は大きく減点しています。" : ""}` });
     if (kA < kT * 0.9) tips.push({ p: 15 - s1 + (kA < kT * 0.7 ? 8 : 0), t: `食事の量が平均${Math.round(kA).toLocaleString()}kcalで、目標まで1日あと${Math.round(kT - kA).toLocaleString()}kcal。毎食ご飯をもう1杯、補食を練習前・練習後・寝る前の3回に。食べたものは全部記録しよう。` });
     if (pA < pT * 0.9) tips.push({ p: 15 - s2, t: `たんぱく質が平均${Math.round(pA)}gで、目標まで1日あと${Math.round(pT - pA)}g。毎食、肉・魚・卵・大豆のおかずを1品＋牛乳かヨーグルトを1日2回。` });
   } else {

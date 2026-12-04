@@ -65,5 +65,11 @@ export function notesFor(t, T, meal) {
   if (t.vc < T.vc * 0.5) n.push(`ビタミンC不足（${Math.round(t.vc)}mg）`);
   return n;
 }
+// 増量の選手：カロリーが足りないと大きく減点（目標比）
+export function kcalPenalty(kcal, target) {
+  if (!(target > 0)) return 0;
+  const r = kcal / target;
+  return r >= 0.95 ? 0 : r >= 0.85 ? 10 : r >= 0.7 ? 20 : r >= 0.55 ? 30 : 40;
+}
 export const grade = s => (s == null ? "-" : s >= 85 ? "S" : s >= 70 ? "A" : s >= 55 ? "B" : s >= 40 ? "C" : "D");
 export const GRADE_COLOR = { S: "#1e9e5a", A: "#6aa84f", B: "#d4a20f", C: "#e07b1f", D: "#d63a2f", "-": "#b8b4a8" };

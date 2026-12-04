@@ -1,5 +1,5 @@
 // 食事の点数と栄養のチャート（朝・昼・夜それぞれ＋1日の合計）
-import { NUTS, sumNut, dayTargets, mealTargets, ratio, scoreNut, notesFor, grade, GRADE_COLOR } from "./mealScore.js";
+import { NUTS, sumNut, dayTargets, mealTargets, ratio, scoreNut, notesFor, grade, GRADE_COLOR, kcalPenalty } from "./mealScore.js";
 
 // 8角形のレーダーチャート。値は目標に対する割合（点線＝目標、外側＝目標の1.5倍）
 function Radar({ t, T, size = 120, labels = true, color = "#2d5a2d" }) {
@@ -44,10 +44,17 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
   const mealItems = ["morning", "lunch", "dinner"].map(k => meals?.[k]?.items || []);
   const all = [...mealItems.flat(), ...snackItems];
   if (!all.length) return null;
-  const day = sumNut(all), dayScore = scoreNut(day, T), dayNotes = notesFor(day, T);
+  const day = sumNut(all), dayNotes = notesFor(day, T);
+  // 増量の選手はカロリー不足を大きく減点（夕食がまだなら、入れた食事の回数分の目標で判定）
+  const bulk = !plan?.cut && (goal || "bulk") === "bulk";
+  const done = mealItems.filter(x => x.length).length;
+  const partial = !mealItems[2].length;
+  const kT = partial ? T.kcal * Math.max(1, done) / 3 : T.kcal;
+  const pen = bulk ? kcalPenalty(day.kcal, kT) : 0;
+  const dayScore = Math.max(0, scoreNut(day, T) - pen);
   const list = [["朝", 0], ["昼", 1], ["夜", 2]].map(([l, i]) => {
     const it = mealItems[i]; if (!it.length) return { l, empty: true };
-    const t = sumNut(it); return { l, t, s: scoreNut(t, MT), notes: notesFor(t, MT, true).filter(x => !x.startsWith("たんぱく質")) };
+    const t = sumNut(it); return { l, t, s: Math.max(0, scoreNut(t, MT) - (bulk ? Math.round(kcalPenalty(t.kcal, MT.kcal) / 2) : 0)), notes: notesFor(t, MT, true).filter(x => !x.startsWith("たんぱく質")) };
   });
   const sn = sumNut(snackItems);
   const e = day.p * 4 + day.f * 9 + day.c * 4;
@@ -60,6 +67,7 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
           <div className="tiny muted" style={{ fontWeight: 800 }}>1日の合計（朝・昼・夜・補食）</div>
           <Badge s={dayScore} big />
           <div className="small" style={{ marginTop: 4 }}><b className="num" style={{ fontSize: 16 }}>{Math.round(day.kcal).toLocaleString()}</b> / {kcalTarget.toLocaleString()}kcal</div>
+          {pen > 0 && <div className="ms-pen">⚠ カロリー不足で <b>−{pen}点</b>{partial ? `（夕食前：${done}食分の目標${Math.round(kT).toLocaleString()}kcalで判定）` : `（目標の${Math.round(day.kcal / kT * 100)}%）`}</div>}
           <div className="pfc" title="エネルギーの内訳">
             <i style={{ width: pc[0] + "%", background: "#c0392b" }} /><i style={{ width: pc[1] + "%", background: "#d4a20f" }} /><i style={{ width: pc[2] + "%", background: "#2d5a2d" }} />
           </div>

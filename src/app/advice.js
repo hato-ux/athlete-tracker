@@ -1,7 +1,7 @@
 // InBodyの数値から「今の段階」と1日の目安を決め、その日の睡眠・食事を評価してアドバイスを作る
 import { buildPidResolver, physicalFor, phySet, pos, kcalTarget, daysBetween } from "./model.js";
 import { cachedRoster } from "./api.js";
-import { sumNut } from "./mealScore.js";
+import { sumNut, kcalPenalty } from "./mealScore.js";
 import { FOOD_DB } from "./foods.js";
 const BY = Object.fromEntries(FOOD_DB.map(f => [f.n, f]));
 
@@ -116,6 +116,12 @@ export function dailyAdvice({ rec, meals, snacks, plan, settings, avg7 }) {
   }
   // 食べる内容の減点（揚げ物・お菓子が多い日は最大10点減）
   if (items.length) score -= Math.min(10, content.filter(c => c.pen).reduce((a, c) => a + c.pen, 0));
+  // 増量の選手はカロリー不足を大きく減点（夕食がまだなら入れた食事の回数分で判定）
+  if (!plan.cut && items.length) {
+    const done = ["morning", "lunch", "dinner"].filter(k => (meals?.[k]?.items || []).length).length;
+    const kT = (meals?.dinner?.items || []).length ? plan.kcal : plan.kcal * Math.max(1, done) / 3;
+    score -= kcalPenalty(t.kcal, kT);
+  }
   const improve = items.length ? improvePlan(meals, snacks, plan, t) : null;
   return { score: Math.max(0, Math.round(score)), alert, improve, tips: tips.slice(0, 3).map(x => x.t), content: content.slice(0, 4).map(x => x.t), family: items.length ? familyAsks(meals, snacks, plan, t, !!alert) : [], good, t };
 }

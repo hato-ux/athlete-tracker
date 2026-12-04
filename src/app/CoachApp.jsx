@@ -94,8 +94,12 @@ function Today({ roster, byAthlete, settings, updated }) {
     <div className="page">
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
         <button className="btn sm ghost" onClick={() => setDay(addDays(day, -1))} aria-label="前の日">‹</button>
-        <b style={{ fontSize: 17 }}>{mdw(day)}{day === todayKey() ? "（今日）" : ""}</b>
+        <label className="date-pick" title="日付を選ぶ">
+          <b style={{ fontSize: 17 }}>📅 {mdw(day)}{day === todayKey() ? "（今日）" : ""}</b>
+          <input type="date" value={day} max={todayKey()} min={addDays(todayKey(), -WINDOW + 1)} onChange={e => e.target.value && setDay(e.target.value > todayKey() ? todayKey() : e.target.value)} />
+        </label>
         <button className="btn sm ghost" onClick={() => setDay(addDays(day, 1))} disabled={day >= todayKey()} aria-label="次の日">›</button>
+        {day !== todayKey() && <button className="chip" onClick={() => setDay(todayKey())}>今日へ</button>}
         {updated && <span className="tiny muted" style={{ marginLeft: "auto" }}>{updated.getHours()}:{String(updated.getMinutes()).padStart(2, "0")} 更新</span>}
       </div>
       <div style={{ marginBottom: 10 }}><Seg value={g} onChange={setG} items={[["all", "全員"], [1, "1年"], [2, "2年"], [3, "3年"]]} /></div>
