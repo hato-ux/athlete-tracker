@@ -1,4 +1,5 @@
 import Countdown from "./Countdown.jsx";
+import { CoachLock } from "./Chat.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import "./styles.css";
 import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted, fetchDayRows } from "./api.js";
@@ -52,7 +53,7 @@ export default function App() {
     view = athlete ? <PlayerApp athlete={athlete} settings={settings} route={route} onRosterChange={reload} />
       : loaded ? <NotFound /> : <Spinner />;
   } else if (a === "p") view = <PlayerSelect roster={roster} loaded={loaded} onAdded={reload} />;
-  else if (a === "c") view = <CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} />;
+  else if (a === "c") view = <CoachLock><CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} /></CoachLock>;
   else view = <Top roster={roster} settings={settings} />;
   return <>{view}<ToastHost /></>;
 }

@@ -1,7 +1,7 @@
 // 部員連絡（LINEのようなトーク）。選手も指導者も一人ずつ自分の4桁の番号でログイン
 import { useEffect, useRef, useState, useCallback } from "react";
 import { chatCall, chatToken, setChatToken } from "./api.js";
-import { Spinner, toast } from "./ui.jsx";
+import { Spinner, toast, Header } from "./ui.jsx";
 import NotifyCard from "./Notify.jsx";
 
 const isCoachId = s => s === "coach" || String(s || "").startsWith("c_");
@@ -31,7 +31,7 @@ function Gate({ id, coach, title, onToken, onBack }) {
   const lab = "4桁の番号";
   return (
     <div className="card chat-gate">
-      <h2>💬 {title ? title + "さん：" : "連絡："}{has ? `${lab}を入れる` : `${lab}を決める`}</h2>
+      <h2>{title ? "💬 " + title + "さん：" : "💬 連絡："}{has ? `${lab}を入れる` : `${lab}を決める`}</h2>
       <div className="small muted" style={{ lineHeight: 1.7, marginBottom: 10 }}>
         {has ? `連絡を見るには${lab}が必要です。` : coach
           ? "自分だけの4桁の番号を決めてください。ほかの指導者とも共有しないでください。忘れたらほかの指導者がリセットできます。"
@@ -79,7 +79,7 @@ function CoachPick({ onPick, onToken }) {
     <div className="card chat-gate">
       <h2>💬 連絡：あなたはどの指導者ですか？</h2>
       <div className="chips" style={{ marginTop: 6 }}>{list.map(c => <button key={c.id} className="chip" style={{ fontSize: 16, padding: "8px 14px" }} onClick={() => onPick(c)}>{c.name}{c.hasPin ? "" : "（番号まだ）"}</button>)}</div>
-      <div className="small muted" style={{ lineHeight: 1.7, marginTop: 12 }}>名前がないときは、登録済みの指導者に「連絡」画面の下から追加してもらってください。</div>
+      <div className="small muted" style={{ lineHeight: 1.7, marginTop: 12 }}>名前がないときは、登録済みの指導者に「連絡」タブの下から追加してもらってください。</div>
     </div>
   );
 }
@@ -253,7 +253,7 @@ export default function Chat({ id: playerId, coach, roster = [], initialRoom, on
   const [token, setToken] = useState(() => (id ? chatToken(id) : null));
   const [open, setOpen] = useState(null);
   useEffect(() => { if (!initialRoom) return; let initial; try { initial = decodeURIComponent(initialRoom); } catch { initial = initialRoom; } if (initial) setOpen({ room: initial, name: initial === "team" ? "⚾ 全体" : /^g\d$/.test(initial) ? initial[1] + "年" : initial.startsWith("dm:") ? (coach ? roster.find(a => a.id === initial.slice(3))?.name || "個別" : "👤 指導者と個別") : initial }); }, [initialRoom]);
-  const logout = () => { if (id) setChatToken(id, null); setToken(null); setOpen(null); if (coach) { setCoachId(null); setCid(null); setPicked(null); } };
+  const logout = () => { if (id) setChatToken(id, null); setToken(null); setOpen(null); if (coach) { setCoachId(null); setCid(null); setPicked(null); location.reload(); } };
   const loggedIn = (who, t) => { if (coach) { setCoachId(who); setCid(who); } setToken(t); };
   if (!token) {
     if (coach && !picked) return <div className="page"><CoachPick onPick={c => setPicked(c)} onToken={loggedIn} /></div>;
@@ -263,3 +263,40 @@ export default function Chat({ id: playerId, coach, roster = [], initialRoom, on
   if (open) return <Room token={token} room={open.room} name={open.name} me={id} coach={coach} onBack={() => { setOpen(null); onRoom?.(null); }} onLogout={logout} />;
   return <div className="page"><RoomList token={token} coach={coach} roster={roster} onOpen={r => { setOpen(r); onRoom?.(r.room); }} onLogout={logout} />{coach && <CoachTools token={token} me={id} roster={roster} />}</div>;
 }
+
+// 指導者ページの鍵：入口のパスワード（4桁）。確認はサーバーで行い、入ったらこの端末では入ったまま
+const GATE = "__gate";
+export function CoachLock({ children }) {
+  const [state, setState] = useState(() => (chatToken(GATE) ? "check" : "need"));
+  const [pin, setPin] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (state !== "check") return;
+    chatCall("me", { token: chatToken(GATE) }).then(r => setState(r.id === GATE ? "ok" : "need"))
+      .catch(e => { if (e.relogin || e.status === 401) { setChatToken(GATE, null); setState("need"); } else setState("ok"); }); // 電波が悪いときは入ったままにする
+  }, [state]);
+  const go = async () => {
+    setErr(""); setBusy(true);
+    try { const r = await chatCall("login", { id: GATE, pin }); setChatToken(GATE, r.token); setState("ok"); }
+    catch (e) { setErr(e.message); setPin(""); }
+    setBusy(false);
+  };
+  if (state === "ok") return children;
+  return (
+    <div className="app">
+      <Header sub="指導者" title="🔒 指導者ページ" onBack={() => { location.hash = "/"; }} />
+      <div className="page">
+        {state === "check" ? <Spinner /> : (
+          <div className="card chat-gate">
+            <h2>🔒 パスワードを入れてください</h2>
+            <input className="input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="パスワード" value={pin} autoFocus
+              onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} onKeyDown={e => e.key === "Enter" && pin.length === 4 && go()} style={{ letterSpacing: 10, fontSize: 24, textAlign: "center" }} />
+            {err && <div className="small" style={{ color: "var(--red)", fontWeight: 800, marginTop: 8 }}>{err.replace("番号", "パスワード")}</div>}
+            <button className="btn block" style={{ marginTop: 12 }} disabled={pin.length !== 4 || busy} onClick={go}>{busy ? "確認中…" : "入る"}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function lockCoach() { setChatToken(GATE, null); location.reload(); }

@@ -13,7 +13,7 @@ import { bodyPlan } from "./advice.js";
 import FoodWords from "./FoodWords.jsx";
 import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
-import Chat from "./Chat.jsx";
+import Chat, { lockCoach } from "./Chat.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -49,7 +49,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
     <>
       <div className="app wide">
         <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", set: "設定" }[sub]} onBack={() => go("/")}
-          right={<button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button>} />
+          right={<span style={{ display: "flex", gap: 6 }}><button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button><button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={() => confirm("指導者ページに鍵をかけますか？\n次に開くときはパスワードが必要です。") && lockCoach()}>🔒</button></span>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
