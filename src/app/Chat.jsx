@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { chatCall, chatToken, setChatToken } from "./api.js";
 import { Spinner, toast, Header } from "./ui.jsx";
 import NotifyCard from "./Notify.jsx";
+import { go, up, back } from "./App.jsx";
 
 const isCoachId = s => s === "coach" || String(s || "").startsWith("c_");
 const CKEY = "kgf2_chat_coach_id";
@@ -199,7 +200,7 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
   return (
     <div className="chat-room-page">
       <div className="chat-top">
-        <button className="btn sm ghost" onClick={onBack}>‹ 一覧</button>
+        <button className="btn sm ghost" data-back onClick={onBack}>‹ 一覧</button>
         <b>{name}</b>
         <span className="tiny muted" style={{ marginLeft: "auto" }}>{room.startsWith("dm:") ? "個別" : `${members + 1}人`}</span>
       </div>
@@ -246,22 +247,26 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
 }
 
 // 画面全体。id＝選手ID（指導者は 'coach'）
-export default function Chat({ id: playerId, coach, roster = [], initialRoom, onRoom }) {
+const roomName = (room, coach, roster) => room === "team" ? "⚾ 全体" : /^g\d$/.test(room) ? room[1] + "年" : room.startsWith("dm:") ? (coach ? roster.find(a => a.id === room.slice(3))?.name || "個別" : "👤 指導者と個別") : room;
+
+// 画面全体。開いているトークはURL（base/ルーム）で持つので、端末の「戻る」でも一覧に戻れる
+export default function Chat({ id: playerId, coach, roster = [], initialRoom, base }) {
   const [cid, setCid] = useState(() => (coach ? getCoachId() : null));
   const [picked, setPicked] = useState(null); // 指導者：選んだ名前（ログイン前）
   const id = coach ? cid : playerId;
   const [token, setToken] = useState(() => (id ? chatToken(id) : null));
-  const [open, setOpen] = useState(null);
-  useEffect(() => { if (!initialRoom) return; let initial; try { initial = decodeURIComponent(initialRoom); } catch { initial = initialRoom; } if (initial) setOpen({ room: initial, name: initial === "team" ? "⚾ 全体" : /^g\d$/.test(initial) ? initial[1] + "年" : initial.startsWith("dm:") ? (coach ? roster.find(a => a.id === initial.slice(3))?.name || "個別" : "👤 指導者と個別") : initial }); }, [initialRoom]);
-  const logout = () => { if (id) setChatToken(id, null); setToken(null); setOpen(null); if (coach) { setCoachId(null); setCid(null); setPicked(null); location.reload(); } };
+  const names = useRef({});
+  let room = null;
+  if (initialRoom) { try { room = decodeURIComponent(initialRoom); } catch { room = initialRoom; } }
+  const logout = () => { if (id) setChatToken(id, null); setToken(null); if (coach) { setCoachId(null); setCid(null); setPicked(null); location.reload(); } else go(base); };
   const loggedIn = (who, t) => { if (coach) { setCoachId(who); setCid(who); } setToken(t); };
   if (!token) {
     if (coach && !picked) return <div className="page"><CoachPick onPick={c => setPicked(c)} onToken={loggedIn} /></div>;
     const gid = coach ? picked.id : playerId;
     return <div className="page"><Gate key={gid} id={gid} coach={coach} title={coach ? picked.name : null} onToken={t => loggedIn(gid, t)} onBack={coach ? () => setPicked(null) : null} /></div>;
   }
-  if (open) return <Room token={token} room={open.room} name={open.name} me={id} coach={coach} onBack={() => { setOpen(null); onRoom?.(null); }} onLogout={logout} />;
-  return <div className="page"><RoomList token={token} coach={coach} roster={roster} onOpen={r => { setOpen(r); onRoom?.(r.room); }} onLogout={logout} />{coach && <CoachTools token={token} me={id} roster={roster} />}</div>;
+  if (room) return <Room key={room} token={token} room={room} name={names.current[room] || roomName(room, coach, roster)} me={id} coach={coach} onBack={() => back(base)} onLogout={logout} />;
+  return <div className="page"><RoomList token={token} coach={coach} roster={roster} onOpen={r => { names.current[r.room] = r.name; go(base + "/" + encodeURIComponent(r.room)); }} onLogout={logout} />{coach && <CoachTools token={token} me={id} roster={roster} />}</div>;
 }
 
 // 指導者ページの鍵：入口のパスワード（4桁）。確認はサーバーで行う。
@@ -285,7 +290,7 @@ export function CoachLock({ children }) {
   if (state === "ok") return children;
   return (
     <div className="app">
-      <Header sub="指導者" title="🔒 指導者ページ" onBack={() => { location.hash = "/"; }} />
+      <Header sub="指導者" title="🔒 指導者ページ" onBack={() => up("/")} />
       <div className="page">
         {(
           <div className="card chat-gate">
@@ -301,4 +306,4 @@ export function CoachLock({ children }) {
   );
 }
 
-export function lockCoach() { location.hash = "/"; }
+export function lockCoach() { up("/"); }

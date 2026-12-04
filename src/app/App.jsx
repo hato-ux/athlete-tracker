@@ -17,8 +17,35 @@ function useRoute() {
   useEffect(() => { const f = () => setR(get()); window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
   return r;
 }
-export const go = path => { if (location.hash !== "#" + path) location.hash = path; };
-export const back = fallback => { if (history.length > 1) history.back(); else go(fallback || "/"); };
+// アプリ内でたどった画面の記録（ブラウザの履歴と同じ順）
+const cur = () => location.hash.replace(/^#/, "") || "/";
+const stack = [cur()];
+let replacing = false;
+window.addEventListener("hashchange", () => {
+  const h = cur();
+  if (replacing) { replacing = false; stack[stack.length - 1] = h; }
+  else if (stack.length > 1 && stack[stack.length - 2] === h) stack.pop(); // 戻った
+  else stack.push(h);
+});
+export const go = path => { if (cur() !== path) location.hash = path; };
+// 履歴を増やさずに切り替える（タブ・日付など）
+export const swap = path => { if (cur() !== path) { replacing = true; location.replace("#" + path); } };
+// 「戻る」：一つ前の画面が親ならそこへ戻る。なければ親の画面へ
+export const up = parent => {
+  if (stack.length > 1 && stack[stack.length - 2] === parent) history.back();
+  else swap(parent || "/");
+};
+// 「戻る」：一つ前の画面へ（アプリ内に前がなければ fallback へ）
+export const back = fallback => { if (stack.length > 1) history.back(); else swap(fallback || "/"); };
+
+// 画面の左端から右へスワイプで「戻る」（iPhoneのホーム画面アプリには戻るボタンがないため）
+let sx = null, sy = 0;
+window.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX < 28 ? t.clientX : null; sy = t.clientY; }, { passive: true });
+window.addEventListener("touchend", e => {
+  if (sx == null) return;
+  const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy); sx = null;
+  if (dx > 70 && dy < 60) { const b = [...document.querySelectorAll("[data-back]")].pop(); b?.click(); }
+}, { passive: true });
 
 const ME_KEY = "kgf2_me";
 export const getMe = () => { try { return localStorage.getItem(ME_KEY); } catch { return null; } };
@@ -61,7 +88,7 @@ export default function App() {
 function NotFound() {
   return (
     <div className="app">
-      <Header title="選手が見つかりません" onBack={() => go("/p")} />
+      <Header title="選手が見つかりません" onBack={() => up("/p")} />
       <div className="page"><div className="card">名簿から外れた可能性があります。選手一覧から選び直してください。
         <div style={{ marginTop: 12 }}><button className="btn" onClick={() => { setMe(null); go("/p"); }}>選手一覧へ</button></div></div></div>
     </div>
@@ -166,7 +193,7 @@ function PlayerSelect({ roster, loaded, onAdded }) {
   const setT = v => { setTab(v); try { localStorage.setItem(GKEY, JSON.stringify(v)); } catch {} };
   return (
     <div className="app">
-      <Header sub="選手" title="自分の名前を選ぶ" onBack={() => go("/")}>
+      <Header sub="選手" title="自分の名前を選ぶ" onBack={() => up("/")}>
         <div style={{ marginTop: 12 }}>
           <Seg dark value={tab} onChange={setT} items={[["all", "全員", roster.length], ...[1, 2, 3].map(g => [g, g + "年", roster.filter(a => gradeOf(a) === g).length])]} />
         </div>

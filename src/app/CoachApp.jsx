@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
 import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
 import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast, kcalColor } from "./ui.jsx";
-import { go, back, RegisterSheet } from "./App.jsx";
+import { go, back, swap, up, RegisterSheet } from "./App.jsx";
 import { ConditionCharts, MealHistory } from "./Charts.jsx";
 import PhysicalView from "./Physical.jsx";
 import Compare from "./Compare.jsx";
@@ -34,7 +34,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
 
   if (sub === "a") {
     const a = roster.find(x => x.id === route[2]);
-    if (!a) return <div className="app"><Header title="選手が見つかりません" onBack={() => go("/c/list")} /></div>;
+    if (!a) return <div className="app"><Header title="選手が見つかりません" onBack={() => back("/c/list")} /></div>;
     return <AthleteDetail athlete={a} tab={route[3] || "eval"} settings={settings} phys={phys} roster={roster} reload={reload} />;
   }
   const tabs = [
@@ -48,17 +48,17 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
   return (
     <>
       <div className="app wide">
-        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", set: "設定" }[sub]} onBack={() => go("/")}
+        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", set: "設定" }[sub]} onBack={() => sub === "today" ? up("/") : sub === "chat" && route[2] ? back("/c/chat") : swap("/c/today")}
           right={<span style={{ display: "flex", gap: 6 }}><button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button><button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={lockCoach}>🔒</button></span>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
-          sub === "chat" ? <><Chat id="coach" coach roster={[...roster].filter(a => gradeOf(a)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"))} initialRoom={route[2]} onRoom={r => history.replaceState(null, "", "#/c/chat" + (r ? "/" + r : ""))} /></> :
+          sub === "chat" ? <><Chat id="coach" coach base="/c/chat" roster={[...roster].filter(a => gradeOf(a)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"))} initialRoom={route[2]} /></> :
           sub === "food" ? <FoodWords roster={roster} /> :
           sub === "cmp" ? (phys ? <Compare roster={roster} rows={rows} phys={phys} settings={settings} /> : <Spinner />) :
           <Settings settings={settings} setSettings={setSettings} roster={roster} reload={reload} />}
       </div>
-      <TabBar wide items={tabs} value={sub} onChange={t => go("/c/" + t)} />
+      <TabBar wide items={tabs} value={sub} onChange={t => swap("/c/" + t)} />
     </>
   );
 }
@@ -270,7 +270,7 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
       <Header sub={`${g ? g + "年" : "学年未設定"}${athlete.position ? "・" + athlete.position : ""}・${GOALS[athlete.goal]?.label || ""}`} title={athlete.name}
         onBack={() => back("/c/list")} right={<button className="btn sm gold" onClick={() => setEdit(true)}>編集</button>}>
         <div style={{ marginTop: 12 }}>
-          <Seg dark value={tab} onChange={v => go(`/c/a/${athlete.id}/${v}`)} items={tabs} />
+          <Seg dark value={tab} onChange={v => swap(`/c/a/${athlete.id}/${v}`)} items={tabs} />
         </div>
       </Header>
       {!rows ? <Spinner /> : (

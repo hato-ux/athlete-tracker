@@ -7,7 +7,7 @@ import MealText, { buildMeal } from "./MealText.jsx";
 import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
 import { bodyPlan } from "./advice.js";
-import { go } from "./App.jsx";
+import { go, back } from "./App.jsx";
 
 const FOOD_BY_NAME = Object.fromEntries(FOOD_DB.map(f => [f.n, f]));
 const PROTEIN_CATS = new Set(["肉", "魚", "乳製品"]);
@@ -206,7 +206,7 @@ export default function RecordForm({ athlete, date, rows, settings, onSaved, onD
         <button className="btn block gold" disabled={busy} onClick={save} style={{ boxShadow: "0 6px 18px rgba(0,0,0,.18)" }}>
           {busy ? "保存中…" : existing?.saved ? "上書きして保存" : `${date === today ? "今日" : mdw(date)}の記録を保存`}
         </button>
-        <button className="link small" style={{ display: "block", margin: "8px auto 0" }} onClick={() => go(`/p/${athlete.id}`)}>保存しないで戻る（入力は端末に残ります）</button>
+        <button className="link small" style={{ display: "block", margin: "8px auto 0" }} onClick={() => back(`/p/${athlete.id}`)}>保存しないで戻る（入力は端末に残ります）</button>
       </div></div>
 
     </div>

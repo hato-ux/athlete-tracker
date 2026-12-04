@@ -4,7 +4,7 @@ import { toast, kcalColor } from "./ui.jsx";
 import { fetchAthleteRecords, fetchPhysical, pendingFor, onPending, flushQueue } from "./api.js";
 import { todayKey, addDays, mdw, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, streak, windowAvg, weeklyWeightChange, kcalTarget, FATIGUE, THROW_MAP, byDate, alertsFor, LV_COLOR } from "./model.js";
 import { Header, TabBar, Stat, Bar, Spinner } from "./ui.jsx";
-import { go, setMe } from "./App.jsx";
+import { go, swap, up, back, setMe } from "./App.jsx";
 import RecordForm from "./RecordForm.jsx";
 import { ConditionCharts } from "./Charts.jsx";
 import PhysicalView from "./Physical.jsx";
@@ -41,7 +41,7 @@ export default function PlayerApp({ athlete, settings, route }) {
 
   const onSaved = row => {
     setRows(rs => [...(rs || []).filter(r => r.record_date !== row.record_date), row].sort((a, b) => (a.record_date < b.record_date ? -1 : 1)));
-    go(`/p/${athlete.id}`);
+    up(`/p/${athlete.id}`);
   };
   const tabs = [
     { id: "home", icon: "🏠", label: "ホーム" },
@@ -62,16 +62,16 @@ export default function PlayerApp({ athlete, settings, route }) {
           </div>
         )}
         <Header sub={`${g ? g + "年" : ""}${athlete.position ? "・" + athlete.position : ""}　${GOALS[athlete.goal]?.icon || ""}${GOALS[athlete.goal]?.label || ""}`} title={athlete.name}
-          onBack={() => go("/")} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
+          onBack={() => { const home = `/p/${athlete.id}`; tab === "home" ? up("/") : tab === "rec" ? back(home) : tab === "chat" && route[3] ? back(home + "/chat") : swap(home); }} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
         {!rows ? <Spinner /> :
-          tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => go(`/p/${athlete.id}/rec/${d}`)} phys={phys} /> :
+          tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => swap(`/p/${athlete.id}/rec/${d}`)} phys={phys} /> :
           tab === "past" ? <div className="page"><DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} player onEdit={d => go(`/p/${athlete.id}/rec/${d}`)} /></div> :
           tab === "data" ? <div className="page"><ConditionCharts athlete={athlete} rows={rows} settings={settings} /></div> :
-          tab === "chat" ? <Chat key={athlete.id} id={athlete.id} initialRoom={route[3]} onRoom={r => history.replaceState(null, "", `#/p/${athlete.id}/chat${r ? "/" + r : ""}`)} /> :
+          tab === "chat" ? <Chat key={athlete.id} id={athlete.id} initialRoom={route[3]} base={`/p/${athlete.id}/chat`} /> :
           tab === "phys" ? <div className="page">{phys ? <PhysicalView athlete={athlete} phys={phys} /> : <Spinner />}</div> :
           <PlayerHome athlete={athlete} rows={rows} settings={settings} phys={phys} />}
       </div>
-      {tab !== "rec" && <TabBar items={tabs} value={tab} onChange={t => go(`/p/${athlete.id}${t === "home" ? "" : "/" + t}`)} />}
+      {tab !== "rec" && <TabBar items={tabs} value={tab} onChange={t => swap(`/p/${athlete.id}${t === "home" ? "" : "/" + t}`)} />}
     </>
   );
 }

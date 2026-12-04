@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 export function Header({ sub, title, onBack, right, children }) {
   return (
     <div className="hdr">
-      {onBack && <button className="back" onClick={onBack}>← 戻る</button>}
+      {onBack && <button className="back" data-back onClick={onBack}>‹ 戻る</button>}
       <div className="row">
         <div>
           {sub && <div className="sub">{sub}</div>}
