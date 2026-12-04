@@ -45,6 +45,7 @@ export default function PlayerApp({ athlete, settings, route }) {
   const tabs = [
     { id: "home", icon: "🏠", label: "ホーム" },
     { id: "rec", icon: "✏️", label: "記録" },
+    { id: "past", icon: "📅", label: "履歴" },
     { id: "data", icon: "📈", label: "データ" },
     { id: "phys", icon: "💪", label: "フィジカル" },
   ];
@@ -62,6 +63,7 @@ export default function PlayerApp({ athlete, settings, route }) {
           onBack={() => go("/")} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
         {!rows ? <Spinner /> :
           tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => go(`/p/${athlete.id}/rec/${d}`)} phys={phys} /> :
+          tab === "past" ? <div className="page"><DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} player onEdit={d => go(`/p/${athlete.id}/rec/${d}`)} /></div> :
           tab === "data" ? <div className="page"><ConditionCharts athlete={athlete} rows={rows} settings={settings} /></div> :
           tab === "phys" ? <div className="page">{phys ? <PhysicalView athlete={athlete} phys={phys} /> : <Spinner />}</div> :
           <PlayerHome athlete={athlete} rows={rows} settings={settings} phys={phys} />}
@@ -172,8 +174,6 @@ function PlayerHome({ athlete, rows, settings, phys }) {
         </div>
         {goal === "bulk" && <div className="tiny muted" style={{ marginTop: 8 }}>増量の目安：体重が週 +{gain.min}〜{gain.max}kg。週+1kgを超えると脂肪がつきやすくなります。</div>}
       </div>
-
-      <DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} player onEdit={d => go(`/p/${athlete.id}/rec/${d}`)} />
     </div>
   );
 }
