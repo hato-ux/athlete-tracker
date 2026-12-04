@@ -14,6 +14,7 @@ import FoodWords from "./FoodWords.jsx";
 import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
 import Chat, { lockCoach } from "./Chat.jsx";
+import Meeting from "./Meeting.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -41,6 +42,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
     { id: "today", icon: "📋", label: "今日" },
     { id: "list", icon: "👥", label: "選手" },
     { id: "cmp", icon: "📊", label: "学年比較" },
+    { id: "meet", icon: "📝", label: "ミーティング" },
     { id: "chat", icon: "💬", label: "連絡" },
     { id: "food", icon: "🍙", label: "食事の言葉" },
     { id: "set", icon: "⚙️", label: "設定" },
@@ -48,11 +50,12 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
   return (
     <>
       <div className="app wide">
-        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", set: "設定" }[sub]} onBack={() => sub === "today" ? up("/") : sub === "chat" && route[2] ? back("/c/chat") : swap("/c/today")}
+        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", meet: "ミーティング", set: "設定" }[sub]} onBack={() => sub === "today" ? up("/") : (sub === "chat" || sub === "meet") && route[2] ? back("/c/" + sub) : swap("/c/today")}
           right={<span style={{ display: "flex", gap: 6 }}><button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button><button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={lockCoach}>🔒</button></span>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
+          sub === "meet" ? <Meeting coach base="/c/meet" sub={route.slice(2)} /> :
           sub === "chat" ? <><Chat id="coach" coach base="/c/chat" roster={[...roster].filter(a => gradeOf(a)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"))} initialRoom={route[2]} /></> :
           sub === "food" ? <FoodWords roster={roster} /> :
           sub === "cmp" ? (phys ? <Compare roster={roster} rows={rows} phys={phys} settings={settings} /> : <Spinner />) :

@@ -33,7 +33,7 @@ export function TabBar({ items, value, onChange, wide }) {
     <nav className={"tabbar" + (wide ? " wide" : "")}>
       <div className="in">
         {items.map(t => (
-          <button key={t.id} aria-current={value === t.id ? "page" : undefined} onClick={() => onChange(t.id)}>
+          <button key={t.id} className={String(t.label).length >= 6 ? "long" : undefined} aria-current={value === t.id ? "page" : undefined} onClick={() => onChange(t.id)}>
             <span className="i">{t.icon}</span>
             <span>{t.label}{t.badge ? <span className="badge">{t.badge}</span> : null}</span>
           </button>

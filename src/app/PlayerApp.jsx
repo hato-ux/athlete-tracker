@@ -15,6 +15,7 @@ import AdviceCard from "./AdviceCard.jsx";
 import { ForecastCard, RiskCard, WeekCard, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
 import Chat from "./Chat.jsx";
+import Meeting from "./Meeting.jsx";
 import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
@@ -49,6 +50,7 @@ export default function PlayerApp({ athlete, settings, route }) {
     { id: "past", icon: "📅", label: "履歴" },
     { id: "data", icon: "📈", label: "データ" },
     { id: "phys", icon: "💪", label: "フィジカル" },
+    { id: "meet", icon: "📝", label: "ミーティング" },
     { id: "chat", icon: "💬", label: "連絡" },
   ];
   const g = gradeOf(athlete);
@@ -62,11 +64,12 @@ export default function PlayerApp({ athlete, settings, route }) {
           </div>
         )}
         <Header sub={`${g ? g + "年" : ""}${athlete.position ? "・" + athlete.position : ""}　${GOALS[athlete.goal]?.icon || ""}${GOALS[athlete.goal]?.label || ""}`} title={athlete.name}
-          onBack={() => { const home = `/p/${athlete.id}`; tab === "home" ? up("/") : tab === "rec" ? back(home) : tab === "chat" && route[3] ? back(home + "/chat") : swap(home); }} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
+          onBack={() => { const home = `/p/${athlete.id}`; tab === "home" ? up("/") : tab === "rec" ? back(home) : (tab === "chat" || tab === "meet") && route[3] ? back(home + "/" + tab) : swap(home); }} right={<button className="btn sm gold" onClick={() => { setMe(null); go("/p"); }}>選手を変える</button>} />
         {!rows ? <Spinner /> :
           tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => swap(`/p/${athlete.id}/rec/${d}`)} phys={phys} /> :
           tab === "past" ? <div className="page"><DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} player onEdit={d => go(`/p/${athlete.id}/rec/${d}`)} /></div> :
           tab === "data" ? <div className="page"><ConditionCharts athlete={athlete} rows={rows} settings={settings} /></div> :
+          tab === "meet" ? <Meeting key={athlete.id} id={athlete.id} base={`/p/${athlete.id}/meet`} sub={route.slice(3)} /> :
           tab === "chat" ? <Chat key={athlete.id} id={athlete.id} initialRoom={route[3]} base={`/p/${athlete.id}/chat`} /> :
           tab === "phys" ? <div className="page">{phys ? <PhysicalView athlete={athlete} phys={phys} /> : <Spinner />}</div> :
           <PlayerHome athlete={athlete} rows={rows} settings={settings} phys={phys} />}

@@ -7,14 +7,14 @@ import { go, up, back } from "./App.jsx";
 
 const isCoachId = s => s === "coach" || String(s || "").startsWith("c_");
 const CKEY = "kgf2_chat_coach_id";
-const getCoachId = () => { try { return localStorage.getItem(CKEY) || (chatToken("coach") ? "coach" : null); } catch { return null; } };
-const setCoachId = v => { try { v ? localStorage.setItem(CKEY, v) : localStorage.removeItem(CKEY); } catch {} };
+export const getCoachId = () => { try { return localStorage.getItem(CKEY) || (chatToken("coach") ? "coach" : null); } catch { return null; } };
+export const setCoachId = v => { try { v ? localStorage.setItem(CKEY, v) : localStorage.removeItem(CKEY); } catch {} };
 
 const hm = iso => { const d = new Date(iso); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const dayLabel = iso => { const d = new Date(iso), t = new Date(); const s = (a, b) => a.toDateString() === b.toDateString(); const y = new Date(t); y.setDate(t.getDate() - 1); return s(d, t) ? "今日" : s(d, y) ? "昨日" : `${d.getMonth() + 1}/${d.getDate()}(${"日月火水木金土"[d.getDay()]})`; };
 
 // ログイン（はじめては番号を決める）
-function Gate({ id, coach, title, onToken, onBack }) {
+export function Gate({ id, coach, title, onToken, onBack }) {
   const [has, setHas] = useState(null);
   const [pin, setPin] = useState(""), [pin2, setPin2] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
@@ -50,7 +50,7 @@ function Gate({ id, coach, title, onToken, onBack }) {
 }
 
 // 指導者：自分の名前を選ぶ（最初の1人はここで登録）
-function CoachPick({ onPick, onToken }) {
+export function CoachPick({ onPick, onToken }) {
   const [list, setList] = useState(null);
   const [name, setName] = useState(""), [pin, setPin] = useState(""), [pin2, setPin2] = useState("");
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
@@ -163,7 +163,7 @@ function RoomList({ token, coach, roster, onOpen, onLogout }) {
 }
 
 // 画像：端末で縮小してから送る（長い辺1600px・JPEG）
-async function shrink(file) {
+export async function shrink(file) {
   let src;
   try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
   catch { src = await new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = URL.createObjectURL(file); }); }

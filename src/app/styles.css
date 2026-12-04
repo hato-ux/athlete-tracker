@@ -338,3 +338,28 @@ table.t td.best { background: #e7f4e7; }
 .chat-view{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
 .chat-view img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:6px}
 .chat-view .btn{color:#fff;border-color:rgba(255,255,255,.5)}
+/* ---- ミーティング（コラム） ---- */
+.art-card{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;font:inherit;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.art-card.first{border-left:5px solid var(--gold)}
+.art-card.unread{background:#fffdf3}
+.art-meta{display:flex;gap:10px;align-items:center;font-size:11.5px;color:var(--mute);font-weight:700}
+.art-meta em{font-style:normal;background:var(--red);color:#fff;border-radius:6px;padding:1px 6px;font-size:10.5px;letter-spacing:.05em}
+.art-title{font-size:17px;font-weight:900;line-height:1.45;margin:5px 0 4px}
+.art-ex{font-size:13px;color:var(--mute);line-height:1.6}
+.art-reads{font-size:11.5px;font-weight:800;color:var(--green);margin-top:6px}
+.art{background:#fff;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.art-img{display:block;width:100%;max-height:300px;object-fit:cover}
+.art-in{padding:22px 20px 26px}
+.art-kicker{font-size:11px;letter-spacing:.25em;font-weight:900;color:var(--gold)}
+.art-h1{font-size:23px;font-weight:900;line-height:1.45;margin:6px 0 8px;color:var(--ink)}
+.art-by{font-size:12px;color:var(--mute);font-weight:700;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.art-body{font-size:16.5px;line-height:1.95;color:#222;letter-spacing:.02em}
+.art-body p{margin:0 0 1.1em}
+.art-body h3{font-size:18px;font-weight:900;margin:1.6em 0 .6em;padding-left:10px;border-left:4px solid var(--green);line-height:1.5}
+.art-body ul{margin:0 0 1.1em;padding-left:1.3em}
+.art-body li{margin:.25em 0}
+.art-body blockquote{margin:0 0 1.1em;padding:10px 14px;background:var(--soft);border-radius:8px;color:#444;font-weight:700}
+.art-body b{background:linear-gradient(transparent 62%,rgba(234,190,60,.45) 62%)}
+.input.art-edit{min-height:320px;height:320px;padding:10px 12px;font-size:15.5px;line-height:1.8;resize:vertical}
+.tabbar button > span:last-child{white-space:nowrap}
+.tabbar button.long > span:last-child{font-size:9.5px;letter-spacing:-.04em}
