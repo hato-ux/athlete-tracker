@@ -302,3 +302,31 @@ table.t td.best { background: #e7f4e7; }
 .date-pick{position:relative;display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:4px 10px;background:#fff;cursor:pointer}
 .date-pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .ms-pen{margin-top:4px;font-size:12.5px;font-weight:800;color:#a1281b;background:#fdecea;border-radius:8px;padding:4px 8px;line-height:1.5}
+/* ---- 連絡（チャット） ---- */
+.chat-room{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:0;border-top:1px solid var(--line);padding:11px 14px;text-align:left;font:inherit;color:var(--ink)}
+.chat-av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.chat-rm{flex:1;min-width:0;display:flex;flex-direction:column}.chat-rm b{font-size:15px}
+.chat-rm span{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-rt{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.chat-rt small{font-size:11px;color:var(--mute)}
+.chat-rt em{font-style:normal;background:#06c755;color:#fff;font-size:11px;font-weight:900;border-radius:10px;padding:1px 7px}
+.chat-sec{font-size:12px;font-weight:900;color:var(--mute);padding:10px 14px 6px;background:var(--soft)}
+.chat-room-page{display:flex;flex-direction:column;height:calc(100dvh - 150px);min-height:420px;background:#8cabd8}
+.chat-top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.chat-top b{font-size:16px}
+.chat-name{display:flex;align-items:center;gap:6px;padding:6px 12px;background:#fff8e1;font-size:12.5px;font-weight:800}.chat-name .input{max-width:160px;padding:4px 8px;min-height:30px}
+.chat-msgs{flex:1;overflow-y:auto;padding:10px 10px 4px;-webkit-overflow-scrolling:touch}
+.chat-day{text-align:center;margin:8px 0}.chat-day span{background:rgba(0,0,0,.22);color:#fff;font-size:11px;font-weight:800;border-radius:10px;padding:2px 10px}
+.chat-msg{margin:6px 0;display:flex;flex-direction:column;align-items:flex-start}
+.chat-msg.mine{align-items:flex-end}
+.chat-from{font-size:11px;color:#fff;font-weight:800;margin:0 0 2px 4px}
+.chat-msg.coach .chat-from{color:#fff7c2}
+.chat-line{display:flex;align-items:flex-end;gap:5px;max-width:86%}
+.chat-bubble{background:#fff;border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.chat-msg.mine .chat-bubble{background:#06c755;color:#fff}
+.chat-msg.coach:not(.mine) .chat-bubble{background:#fff8d6}
+.chat-meta{display:flex;flex-direction:column;font-size:10px;color:#eef3fb;line-height:1.3;flex:none}
+.chat-meta .link{color:#fff;text-decoration:underline;padding:0;font-size:10px}
+.chat-input{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.chat-input textarea{flex:1;resize:none;min-height:40px;max-height:120px;font-size:15px}
+.chat-who{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+.chat-who .card{max-width:420px;width:100%}

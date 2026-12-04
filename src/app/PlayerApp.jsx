@@ -14,11 +14,12 @@ import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
 import { ForecastCard, RiskCard, WeekCard, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
+import Chat from "./Chat.jsx";
 import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
   const tab = route[2] || "home";
-  const date = route[3] || todayKey();
+  const date = (route[2] === "rec" && route[3]) || todayKey();
   const [rows, setRows] = useState(null);
   const [phys, setPhys] = useState(null);
   const load = useCallback(() => fetchAthleteRecords(athlete.id).then(setRows), [athlete.id]);
@@ -48,6 +49,7 @@ export default function PlayerApp({ athlete, settings, route }) {
     { id: "past", icon: "📅", label: "履歴" },
     { id: "data", icon: "📈", label: "データ" },
     { id: "phys", icon: "💪", label: "フィジカル" },
+    { id: "chat", icon: "💬", label: "連絡" },
   ];
   const g = gradeOf(athlete);
   return (
@@ -65,6 +67,7 @@ export default function PlayerApp({ athlete, settings, route }) {
           tab === "rec" ? <RecordForm key={date} athlete={athlete} date={date} rows={rows} settings={settings} onSaved={onSaved} onDate={d => go(`/p/${athlete.id}/rec/${d}`)} phys={phys} /> :
           tab === "past" ? <div className="page"><DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} player onEdit={d => go(`/p/${athlete.id}/rec/${d}`)} /></div> :
           tab === "data" ? <div className="page"><ConditionCharts athlete={athlete} rows={rows} settings={settings} /></div> :
+          tab === "chat" ? <Chat key={athlete.id} id={athlete.id} initialRoom={route[3]} onRoom={r => history.replaceState(null, "", `#/p/${athlete.id}/chat${r ? "/" + r : ""}`)} /> :
           tab === "phys" ? <div className="page">{phys ? <PhysicalView athlete={athlete} phys={phys} /> : <Spinner />}</div> :
           <PlayerHome athlete={athlete} rows={rows} settings={settings} phys={phys} />}
       </div>

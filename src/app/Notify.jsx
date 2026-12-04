@@ -14,7 +14,7 @@ async function currentSub() {
 }
 
 // 選手のホームに出す「通知」カード
-export default function NotifyCard({ athlete }) {
+export default function NotifyCard({ athlete, onText = "記録がまだの日は夜に通知が届きます", title = "🔔 記録を忘れたときに通知する", desc = "記録がまだの日に、夜スマホに通知が届きます。", always }) {
   const [state, setState] = useState("check"); // check | ios-home | unsupported | denied | off | on
   const [busy, setBusy] = useState(false);
   const [hide, setHide] = useState(() => { try { return localStorage.getItem("kgf2_notify_hide") === "1"; } catch { return false; } });
@@ -56,19 +56,19 @@ export default function NotifyCard({ athlete }) {
   if (state === "check") return null;
   if (state === "on") return (
     <div className="card flat" style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px" }}>
-      <span>🔔</span><span className="small" style={{ fontWeight: 800 }}>記録がまだの日は夜に通知が届きます</span>
+      <span>🔔</span><span className="small" style={{ fontWeight: 800 }}>{onText}</span>
       <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
         <button className="btn sm ghost" onClick={test}>テスト</button>
         <button className="btn sm ghost" disabled={busy} onClick={turnOff}>オフ</button>
       </span>
     </div>
   );
-  if (hide && state !== "off") return null;
+  if (hide && !always && state !== "off") return null;
   return (
     <div className="card" style={{ borderLeft: "6px solid var(--blue)" }}>
-      <h2>🔔 記録を忘れたときに通知する</h2>
+      <h2>{title}</h2>
       {state === "off" && <>
-        <div className="small" style={{ marginBottom: 10 }}>記録がまだの日に、夜スマホに通知が届きます。</div>
+        <div className="small" style={{ marginBottom: 10 }}>{desc}</div>
         <button className="btn block" disabled={busy} onClick={turnOn}>{busy ? "設定中…" : "通知をオンにする"}</button>
       </>}
       {state === "ios-home" && <>

@@ -277,3 +277,18 @@ export async function fetchDayRows(day) {
     cacheSet(key, slim); return slim;
   } catch { return cacheGet(key, null); }
 }
+
+// ---- 部員連絡（チャット）：中身は chat 関数を通してだけ読み書きする ----
+export async function chatCall(action, payload = {}) {
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctl && setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(`${SUPA_URL}/functions/v1/chat`, { method: "POST", signal: ctl?.signal, headers: { Authorization: `Bearer ${SUPA_KEY}`, apikey: SUPA_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action, ...payload }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || String(r.status)); e.relogin = !!j.relogin; e.status = r.status; throw e; }
+    return j;
+  } finally { if (timer) clearTimeout(timer); }
+}
+const TKEY = id => "kgf2_chat_" + id;
+export const chatToken = id => { try { return localStorage.getItem(TKEY(id)); } catch { return null; } };
+export const setChatToken = (id, t) => { try { t ? localStorage.setItem(TKEY(id), t) : localStorage.removeItem(TKEY(id)); } catch {} };
