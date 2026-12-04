@@ -141,7 +141,7 @@ function RoomList({ token, coach, roster, onOpen, onLogout }) {
       <span className="chat-av">{r.room === "team" ? "⚾" : r.room.startsWith("dm:") ? (coach ? r.name.slice(0, 1) : "👤") : r.name.slice(0, 1)}</span>
       <span className="chat-rm">
         <b>{r.name}</b>
-        <span>{r.last ? `${r.last.sender_name}：${r.last.body}` : "まだメッセージはありません"}</span>
+        <span>{r.last ? `${r.last.sender_name}：${r.last.image ? "📷 画像" : r.last.body}` : "まだメッセージはありません"}</span>
       </span>
       <span className="chat-rt">{r.last && <small>{dayLabel(r.last.created_at) === "今日" ? hm(r.last.created_at) : dayLabel(r.last.created_at)}</small>}{r.unread > 0 && <em>{r.unread}</em>}</span>
     </button>
@@ -162,6 +162,29 @@ function RoomList({ token, coach, roster, onOpen, onLogout }) {
   );
 }
 
+// 画像：端末で縮小してから送る（長い辺1600px・JPEG）
+async function shrink(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch { src = await new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = URL.createObjectURL(file); }); }
+  const w0 = src.width, h0 = src.height, k = Math.min(1, 1600 / Math.max(w0, h0));
+  const c = document.createElement("canvas"); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+  let q = 0.82, out = c.toDataURL("image/jpeg", q);
+  while (out.length > 1_400_000 && q > 0.45) { q -= 0.12; out = c.toDataURL("image/jpeg", q); }
+  return out;
+}
+// 画像は見るときだけ一時URLをもらう（1時間有効。50分は使い回す）
+const IMG = new Map();
+function ChatImage({ token, room, id, onOpen, onDouble }) {
+  const [url, setUrl] = useState(() => { const c = IMG.get(id); return c && c.t > Date.now() - 50 * 60e3 ? c.url : null; });
+  const [bad, setBad] = useState(false);
+  useEffect(() => { if (url) return; let live = true; chatCall("img", { token, room, id }).then(r => { IMG.set(id, { url: r.url, t: Date.now() }); live && setUrl(r.url); }).catch(() => live && setBad(true)); return () => { live = false; }; }, [id]);
+  if (bad) return <div className="chat-bubble">📷 画像を読み込めませんでした</div>;
+  if (!url) return <div className="chat-img wait">📷</div>;
+  return <img className="chat-img" src={url} alt="画像" onClick={() => onOpen(url)} onDoubleClick={onDouble} onError={() => { IMG.delete(id); setBad(true); }} />;
+}
+
 // トーク画面
 function Room({ token, room, name, me, coach, onBack, onLogout }) {
   const [msgs, setMsgs] = useState(null);
@@ -169,6 +192,8 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [who, setWho] = useState(null);
+  const [view, setView] = useState(null);
+  const fileRef = useRef(null);
   const end = useRef(null), lastId = useRef(0);
   const markRead = id => id && chatCall("read", { token, room, last: id }).catch(() => {});
   const load = useCallback(async (full) => {
@@ -192,6 +217,15 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
     setBusy(true);
     try { await chatCall("send", { token, room, body }); setText(""); await load(true); }
     catch (e) { toast("送れませんでした：" + e.message); }
+    setBusy(false);
+  };
+  const sendImage = async e => {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f || busy) return;
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)) return toast("画像を選んでください");
+    setBusy(true);
+    try { const data = await shrink(f); await chatCall("sendimg", { token, room, data }); await load(true); }
+    catch (err) { toast("画像を送れませんでした：" + (err.message || "この形式は使えません")); }
     setBusy(false);
   };
   const del = async m => { if (!confirm("このメッセージを消しますか？")) return; try { await chatCall("delete", { token, room, id: m.id }); load(true); } catch (e) { toast(e.message); } };
@@ -219,7 +253,9 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
                       : <span>{m.read > 0 ? (room.startsWith("dm:") ? "既読" : `既読 ${m.read}`) : ""}</span>)}
                     <span>{hm(m.created_at)}</span>
                   </div>}
-                  <div className="chat-bubble" onDoubleClick={() => (mine || coach) && del(m)}>{m.body}</div>
+                  {m.image
+                    ? <ChatImage token={token} room={room} id={m.id} onOpen={setView} onDouble={() => (mine || coach) && del(m)} />
+                    : <div className="chat-bubble" onDoubleClick={() => (mine || coach) && del(m)}>{m.body}</div>}
                   {!mine && <div className="chat-meta"><span>{hm(m.created_at)}</span></div>}
                 </div>
               </div>
@@ -229,9 +265,17 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
         <div ref={end} />
       </div>
       <div className="chat-input">
+        <button className="chat-pic" aria-label="画像を送る" disabled={busy} onClick={() => fileRef.current?.click()}>📷</button>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={sendImage} />
         <textarea className="input" rows={1} value={text} placeholder="メッセージ" onChange={e => setText(e.target.value)} />
         <button className="btn" disabled={!text.trim() || busy} onClick={send}>{busy ? "…" : "送信"}</button>
       </div>
+      {view && (
+        <div className="chat-view" onClick={() => setView(null)}>
+          <img src={view} alt="画像" />
+          <button className="btn sm ghost">✕ 閉じる</button>
+        </div>
+      )}
       {who && (
         <div className="chat-who" onClick={() => setWho(null)}>
           <div className="card" onClick={e => e.stopPropagation()}>
