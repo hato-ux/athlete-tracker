@@ -12,6 +12,7 @@ import NotifyCard from "./Notify.jsx";
 import LifeScoreCard from "./LifeScore.jsx";
 import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
+import { ForecastCard, RiskCard, WeekCard } from "./Insights.jsx";
 import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
@@ -121,9 +122,15 @@ function PlayerHome({ athlete, rows, settings, phys }) {
         </div>
       )}
 
+      <RiskCard athlete={athlete} rows={rows} settings={settings} />
+
       {t && <AdviceCard rec={t} meals={t.meals} snacks={t.snacks} plan={plan} settings={settings} avg7={kcal7} />}
 
+      <WeekCard athlete={athlete} rows={rows} settings={settings} />
+
       <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
+
+      <ForecastCard rows={rows} settings={settings} />
 
       <NotifyCard athlete={athlete} />
 

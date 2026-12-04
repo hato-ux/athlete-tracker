@@ -11,6 +11,7 @@ import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
 import { bodyPlan } from "./advice.js";
 import FoodWords from "./FoodWords.jsx";
+import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek } from "./Insights.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -120,6 +121,8 @@ function Today({ roster, byAthlete, settings, updated }) {
             {day === todayKey() && <NotifyNow notYet={notYet.filter(x => [1, 2].includes(gradeOf(x.a)))} subs={subs} settings={settings} />}
           </>}
         </div>
+        {day === todayKey() && <TeamRisk roster={scope} byAthlete={byAthlete} settings={settings} go={go} />}
+        {day === todayKey() && <TeamWeek roster={scope.filter(a => [1, 2].includes(gradeOf(a)))} byAthlete={byAthlete} settings={settings} go={go} />}
         <div className="card">
           <h2>🩺 提出した選手の平均</h2>
           <div className="stats">
@@ -265,7 +268,10 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
       {!rows ? <Spinner /> : (
         <div className="page">
           {tab === "eval" && (phys ? <>
+            <RiskCard athlete={athlete} rows={rows} settings={settings} coach />
             <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
+            <ForecastCard rows={rows} settings={settings} coach />
+            <WeekCard athlete={athlete} rows={rows} settings={settings} coach />
             <DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} />
           </> : <Spinner />)}
           {tab === "cond" && <>
@@ -411,7 +417,7 @@ function Settings({ settings, setSettings, roster, reload }) {
           <button className="chip" onClick={() => setS({ ...s, remindYesterday: "" })}>送らない</button>
           <div className="tiny muted" style={{ width: "100%" }}>押すと前の日の記録画面が開き、そのまま入れられます。</div>
         </div>
-        {[["remindMorning", "今朝の分（体重・睡眠・朝食）が足りない選手に通知", "08:00"], ["remindDay", "今日の分（体重・睡眠・朝昼夕食）が足りない選手に通知", "21:00"]].map(([k, lab]) => (
+        {[["remindMorning", "今朝の分（体重・睡眠・朝食）が足りない選手に通知", "08:00"], ["remindDay", "今日の分（体重・睡眠・朝昼夕食）が足りない選手に通知", "21:00"], ["weeklyReview", "日曜に「今週の振り返り」を1・2年全員に通知", "20:00"]].map(([k, lab]) => (
           <div key={k} className="field" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <label style={{ margin: 0 }}>{lab}</label>
             <input type="time" className="input" step="900" value={s[k] || ""} onChange={e => setS({ ...s, [k]: e.target.value })} style={{ maxWidth: 140 }} />
