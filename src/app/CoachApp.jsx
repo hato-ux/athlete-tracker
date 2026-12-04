@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow, chatCall, chatToken } from "./api.js";
+import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
 import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
 import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast, kcalColor } from "./ui.jsx";
 import { go, back, RegisterSheet } from "./App.jsx";
@@ -14,7 +14,6 @@ import FoodWords from "./FoodWords.jsx";
 import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
 import Chat from "./Chat.jsx";
-import NotifyCard from "./Notify.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -54,8 +53,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
-          sub === "chat" ? <><Chat id="coach" coach roster={[...roster].filter(a => gradeOf(a)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"))} initialRoom={route[2]} onRoom={r => history.replaceState(null, "", "#/c/chat" + (r ? "/" + r : ""))} />
-            {!route[2] && <div className="page" style={{ paddingTop: 0 }}><NotifyCard athlete={{ id: "coach" }} always title="🔔 選手からの連絡を通知する" desc="選手からメッセージが来たら、この端末に通知が届きます。" onText="選手からの連絡が通知されます" /><ChatReset roster={roster} /></div>}</> :
+          sub === "chat" ? <><Chat id="coach" coach roster={[...roster].filter(a => gradeOf(a)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"))} initialRoom={route[2]} onRoom={r => history.replaceState(null, "", "#/c/chat" + (r ? "/" + r : ""))} /></> :
           sub === "food" ? <FoodWords roster={roster} /> :
           sub === "cmp" ? (phys ? <Compare roster={roster} rows={rows} phys={phys} settings={settings} /> : <Spinner />) :
           <Settings settings={settings} setSettings={setSettings} roster={roster} reload={reload} />}
@@ -466,20 +464,3 @@ function PushStatus({ roster }) {
   );
 }
 
-// 選手が番号を忘れたとき
-function ChatReset({ roster }) {
-  const [q, setQ] = useState("");
-  const hit = q ? roster.filter(a => a.name.includes(q)).slice(0, 8) : [];
-  const reset = async a => {
-    if (!confirm(`${a.name}の連絡用の番号をリセットしますか？\n次に開いたときに新しい番号を決め直します。`)) return;
-    try { await chatCall("reset", { token: chatToken("coach"), target: a.id }); toast(`${a.name}の番号をリセットしました`); setQ(""); }
-    catch (e) { toast(e.relogin ? "先に連絡にログインしてください" : "できませんでした：" + e.message); }
-  };
-  return (
-    <div className="card flat">
-      <h2>🔑 選手が番号を忘れたとき</h2>
-      <input className="input" placeholder="名前で探す" value={q} onChange={e => setQ(e.target.value)} />
-      <div className="chips" style={{ marginTop: 8 }}>{hit.map(a => <button key={a.id} className="chip" onClick={() => reset(a)}>{a.name} をリセット</button>)}</div>
-    </div>
-  );
-}

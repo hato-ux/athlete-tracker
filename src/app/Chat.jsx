@@ -1,13 +1,19 @@
-// 部員連絡（LINEのようなトーク）。選手は4桁の番号、指導者も4桁の番号でログイン
+// 部員連絡（LINEのようなトーク）。選手も指導者も一人ずつ自分の4桁の番号でログイン
 import { useEffect, useRef, useState, useCallback } from "react";
 import { chatCall, chatToken, setChatToken } from "./api.js";
 import { Spinner, toast } from "./ui.jsx";
+import NotifyCard from "./Notify.jsx";
+
+const isCoachId = s => s === "coach" || String(s || "").startsWith("c_");
+const CKEY = "kgf2_chat_coach_id";
+const getCoachId = () => { try { return localStorage.getItem(CKEY) || (chatToken("coach") ? "coach" : null); } catch { return null; } };
+const setCoachId = v => { try { v ? localStorage.setItem(CKEY, v) : localStorage.removeItem(CKEY); } catch {} };
 
 const hm = iso => { const d = new Date(iso); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const dayLabel = iso => { const d = new Date(iso), t = new Date(); const s = (a, b) => a.toDateString() === b.toDateString(); const y = new Date(t); y.setDate(t.getDate() - 1); return s(d, t) ? "今日" : s(d, y) ? "昨日" : `${d.getMonth() + 1}/${d.getDate()}(${"日月火水木金土"[d.getDay()]})`; };
 
 // ログイン（はじめては番号を決める）
-function Gate({ id, coach, onToken }) {
+function Gate({ id, coach, title, onToken, onBack }) {
   const [has, setHas] = useState(null);
   const [pin, setPin] = useState(""), [pin2, setPin2] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
@@ -22,13 +28,13 @@ function Gate({ id, coach, onToken }) {
     setBusy(false);
   };
   if (has == null) return <Spinner />;
-  const lab = coach ? "指導者用の4桁の番号" : "4桁の番号";
+  const lab = "4桁の番号";
   return (
     <div className="card chat-gate">
-      <h2>💬 連絡{has ? `：${lab}を入れる` : `：${lab}を決める`}</h2>
+      <h2>💬 {title ? title + "さん：" : "連絡："}{has ? `${lab}を入れる` : `${lab}を決める`}</h2>
       <div className="small muted" style={{ lineHeight: 1.7, marginBottom: 10 }}>
         {has ? `連絡を見るには${lab}が必要です。` : coach
-          ? "指導者用の4桁の番号を決めてください。ほかの指導者にも同じ番号を伝えてください。"
+          ? "自分だけの4桁の番号を決めてください。ほかの指導者とも共有しないでください。忘れたらほかの指導者がリセットできます。"
           : "自分だけの4桁の番号を決めてください。ほかの人に教えないこと。忘れたら指導者に言えばリセットできます。"}
       </div>
       <input className="input" type="tel" inputMode="numeric" maxLength={4} placeholder={lab} value={pin}
@@ -37,7 +43,87 @@ function Gate({ id, coach, onToken }) {
         onChange={e => setPin2(e.target.value.replace(/\D/g, "").slice(0, 4))} style={{ letterSpacing: 8, fontSize: 22, textAlign: "center", marginTop: 8 }} />}
       {err && <div className="small" style={{ color: "var(--red)", fontWeight: 800, marginTop: 8 }}>{err}</div>}
       <button className="btn block" style={{ marginTop: 12 }} disabled={!ok || busy} onClick={go}>{busy ? "確認中…" : has ? "ひらく" : "この番号にする"}</button>
+      {onBack && <button className="link small" style={{ marginTop: 10 }} onClick={onBack}>‹ 名前を選び直す</button>}
     </div>
+  );
+}
+
+// 指導者：自分の名前を選ぶ（最初の1人はここで登録）
+function CoachPick({ onPick, onToken }) {
+  const [list, setList] = useState(null);
+  const [name, setName] = useState(""), [pin, setPin] = useState(""), [pin2, setPin2] = useState("");
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  useEffect(() => { chatCall("coaches").then(r => setList(r.coaches)).catch(e => setErr(e.message)); }, []);
+  if (!list) return err ? <div className="card small">{err}</div> : <Spinner />;
+  if (!list.length) {
+    const first = async () => {
+      setErr(""); if (pin !== pin2) return setErr("番号が一致しません");
+      setBusy(true);
+      try { const r = await chatCall("addcoach", { name, pin }); setChatToken(r.id, r.token); onToken(r.id, r.token); } catch (e) { setErr(e.message); }
+      setBusy(false);
+    };
+    const num = v => v.replace(/\D/g, "").slice(0, 4);
+    return (
+      <div className="card chat-gate">
+        <h2>💬 連絡：最初の指導者を登録</h2>
+        <div className="small muted" style={{ lineHeight: 1.7, marginBottom: 10 }}>自分の名前と、自分だけの4桁の番号を決めてください。ほかの指導者は、登録後にこの画面から追加できます。</div>
+        <input className="input" placeholder="名前（例：羽鳥）" value={name} onChange={e => setName(e.target.value)} />
+        <input className="input" type="tel" inputMode="numeric" placeholder="4桁の番号" value={pin} onChange={e => setPin(num(e.target.value))} style={{ marginTop: 8, letterSpacing: 8, fontSize: 22, textAlign: "center" }} />
+        <input className="input" type="tel" inputMode="numeric" placeholder="もう一度" value={pin2} onChange={e => setPin2(num(e.target.value))} style={{ marginTop: 8, letterSpacing: 8, fontSize: 22, textAlign: "center" }} />
+        {err && <div className="small" style={{ color: "var(--red)", fontWeight: 800, marginTop: 8 }}>{err}</div>}
+        <button className="btn block" style={{ marginTop: 12 }} disabled={!name.trim() || pin.length !== 4 || busy} onClick={first}>登録する</button>
+      </div>
+    );
+  }
+  return (
+    <div className="card chat-gate">
+      <h2>💬 連絡：あなたはどの指導者ですか？</h2>
+      <div className="chips" style={{ marginTop: 6 }}>{list.map(c => <button key={c.id} className="chip" style={{ fontSize: 16, padding: "8px 14px" }} onClick={() => onPick(c)}>{c.name}{c.hasPin ? "" : "（番号まだ）"}</button>)}</div>
+      <div className="small muted" style={{ lineHeight: 1.7, marginTop: 12 }}>名前がないときは、登録済みの指導者に「連絡」画面の下から追加してもらってください。</div>
+    </div>
+  );
+}
+
+// 指導者だけの道具：通知・指導者の管理・番号リセット
+function CoachTools({ token, me, roster }) {
+  const [list, setList] = useState([]);
+  const [nm, setNm] = useState(""), [q, setQ] = useState("");
+  const load = () => chatCall("coaches").then(r => setList(r.coaches)).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const add = async () => { try { await chatCall("addcoach", { token, name: nm }); toast(`${nm}さんを追加しました。本人の端末で名前を選んで番号を決めてもらってください`); setNm(""); load(); } catch (e) { toast(e.message); } };
+  const reset = async (id, name) => {
+    if (!confirm(`${name}の連絡用の番号をリセットしますか？\nその人は今ログインしている端末からも出され、次に開いたときに新しい番号を決め直します。`)) return;
+    try { await chatCall("reset", { token, target: id }); toast(`${name}の番号をリセットしました`); setQ(""); load(); } catch (e) { toast(e.message); }
+  };
+  const remove = async c => {
+    if (!confirm(`${c.name}さんを指導者から外しますか？\n連絡は見られなくなります（送ったメッセージは残ります）。`)) return;
+    try { await chatCall("removecoach", { token, target: c.id }); toast(`${c.name}さんを外しました`); load(); } catch (e) { toast(e.message); }
+  };
+  const hit = q ? roster.filter(a => a.name.includes(q)).slice(0, 8) : [];
+  return (
+    <>
+      <NotifyCard athlete={{ id: me }} always title="🔔 選手からの連絡を通知する" desc="メッセージが来たら、この端末に通知が届きます。" onText="連絡が来たらこの端末に通知されます" />
+      <div className="card flat">
+        <h2>👔 指導者</h2>
+        {list.map(c => (
+          <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
+            <b style={{ flex: 1 }}>{c.name}{c.id === me && <span className="tiny muted">（自分）</span>}{!c.hasPin && <span className="tiny muted">　番号まだ</span>}</b>
+            {c.hasPin && <button className="btn sm ghost" onClick={() => reset(c.id, c.name + "さん")}>番号リセット</button>}
+            {c.id !== me && <button className="btn sm ghost" onClick={() => remove(c)}>外す</button>}
+          </div>
+        ))}
+        <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+          <input className="input" placeholder="追加する指導者の名前" value={nm} onChange={e => setNm(e.target.value)} />
+          <button className="btn" style={{ whiteSpace: "nowrap", flex: "none" }} disabled={!nm.trim()} onClick={add}>追加</button>
+        </div>
+        <div className="tiny muted" style={{ marginTop: 6, lineHeight: 1.6 }}>追加した人は、自分の端末で「連絡」を開き、名前を選んで自分の番号を決めます。</div>
+      </div>
+      <div className="card flat">
+        <h2>🔑 選手が番号を忘れたとき</h2>
+        <input className="input" placeholder="名前で探す" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="chips" style={{ marginTop: 8 }}>{hit.map(a => <button key={a.id} className="chip" onClick={() => reset(a.id, a.name)}>{a.name} をリセット</button>)}</div>
+      </div>
+    </>
   );
 }
 
@@ -82,7 +168,6 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [who, setWho] = useState(null);
-  const [cname, setCname] = useState(() => { try { return localStorage.getItem("kgf2_chat_name") || ""; } catch { return ""; } });
   const end = useRef(null), lastId = useRef(0);
   const markRead = id => id && chatCall("read", { token, room, last: id }).catch(() => {});
   const load = useCallback(async (full) => {
@@ -103,9 +188,8 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
   useEffect(() => { lastId.current = 0; load(true); const iv = setInterval(() => load(true), 6000); return () => clearInterval(iv); }, [load]);
   const send = async () => {
     const body = text.trim(); if (!body || busy) return;
-    if (coach && !cname.trim()) return toast("先に自分の名前（例：羽鳥）を入れてください");
     setBusy(true);
-    try { await chatCall("send", { token, room, body, name: cname }); setText(""); await load(true); }
+    try { await chatCall("send", { token, room, body }); setText(""); await load(true); }
     catch (e) { toast("送れませんでした：" + e.message); }
     setBusy(false);
   };
@@ -119,17 +203,14 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
         <b>{name}</b>
         <span className="tiny muted" style={{ marginLeft: "auto" }}>{room.startsWith("dm:") ? "個別" : `${members + 1}人`}</span>
       </div>
-      {coach && (
-        <div className="chat-name">送る名前：<input className="input" value={cname} placeholder="例：羽鳥" onChange={e => { setCname(e.target.value); try { localStorage.setItem("kgf2_chat_name", e.target.value); } catch {} }} /></div>
-      )}
       <div className="chat-msgs">
         {!msgs ? <Spinner /> : !msgs.length ? <div className="small muted" style={{ textAlign: "center", padding: 30 }}>まだメッセージはありません</div> : msgs.map(m => {
           const mine = m.sender === me, d = dayLabel(m.created_at), showDay = d !== lastDay; lastDay = d;
           return (
             <div key={m.id}>
               {showDay && <div className="chat-day"><span>{d}</span></div>}
-              <div className={"chat-msg" + (mine ? " mine" : "") + (m.sender === "coach" ? " coach" : "")}>
-                {!mine && <div className="chat-from">{m.sender_name}{m.sender === "coach" ? "（指導者）" : ""}</div>}
+              <div className={"chat-msg" + (mine ? " mine" : "") + (isCoachId(m.sender) ? " coach" : "")}>
+                {!mine && <div className="chat-from">{m.sender_name}{isCoachId(m.sender) ? "（指導者）" : ""}</div>}
                 <div className="chat-line">
                   {mine && <div className="chat-meta">
                     {m.read != null && members > 0 && (coach
@@ -165,12 +246,20 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
 }
 
 // 画面全体。id＝選手ID（指導者は 'coach'）
-export default function Chat({ id, coach, roster = [], initialRoom, onRoom }) {
-  const [token, setToken] = useState(() => chatToken(id));
+export default function Chat({ id: playerId, coach, roster = [], initialRoom, onRoom }) {
+  const [cid, setCid] = useState(() => (coach ? getCoachId() : null));
+  const [picked, setPicked] = useState(null); // 指導者：選んだ名前（ログイン前）
+  const id = coach ? cid : playerId;
+  const [token, setToken] = useState(() => (id ? chatToken(id) : null));
   const [open, setOpen] = useState(null);
   useEffect(() => { if (!initialRoom) return; let initial; try { initial = decodeURIComponent(initialRoom); } catch { initial = initialRoom; } if (initial) setOpen({ room: initial, name: initial === "team" ? "⚾ 全体" : /^g\d$/.test(initial) ? initial[1] + "年" : initial.startsWith("dm:") ? (coach ? roster.find(a => a.id === initial.slice(3))?.name || "個別" : "👤 指導者と個別") : initial }); }, [initialRoom]);
-  const logout = () => { setChatToken(id, null); setToken(null); setOpen(null); };
-  if (!token) return <div className="page"><Gate id={id} coach={coach} onToken={setToken} /></div>;
+  const logout = () => { if (id) setChatToken(id, null); setToken(null); setOpen(null); if (coach) { setCoachId(null); setCid(null); setPicked(null); } };
+  const loggedIn = (who, t) => { if (coach) { setCoachId(who); setCid(who); } setToken(t); };
+  if (!token) {
+    if (coach && !picked) return <div className="page"><CoachPick onPick={c => setPicked(c)} onToken={loggedIn} /></div>;
+    const gid = coach ? picked.id : playerId;
+    return <div className="page"><Gate key={gid} id={gid} coach={coach} title={coach ? picked.name : null} onToken={t => loggedIn(gid, t)} onBack={coach ? () => setPicked(null) : null} /></div>;
+  }
   if (open) return <Room token={token} room={open.room} name={open.name} me={id} coach={coach} onBack={() => { setOpen(null); onRoom?.(null); }} onLogout={logout} />;
-  return <div className="page"><RoomList token={token} coach={coach} roster={roster} onOpen={r => { setOpen(r); onRoom?.(r.room); }} onLogout={logout} /></div>;
+  return <div className="page"><RoomList token={token} coach={coach} roster={roster} onOpen={r => { setOpen(r); onRoom?.(r.room); }} onLogout={logout} />{coach && <CoachTools token={token} me={id} roster={roster} />}</div>;
 }
