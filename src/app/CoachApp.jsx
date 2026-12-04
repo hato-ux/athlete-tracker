@@ -12,6 +12,7 @@ import AdviceCard from "./AdviceCard.jsx";
 import { bodyPlan } from "./advice.js";
 import FoodWords from "./FoodWords.jsx";
 import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } from "./Insights.jsx";
+import DayEval from "./DayEval.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -304,36 +305,6 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
       {edit && <RegisterSheet roster={roster} initial={athlete} onClose={() => setEdit(false)} onDone={async () => { await reload(); setEdit(false); }} />}
     </div>
   );
-}
-
-// 日ごとの食事の評価とアドバイス（選手画面と同じもの）
-function DayEval({ athlete, rows, phys, settings }) {
-  const today = todayKey();
-  const days = rows.filter(r => r.saved && r.record_date >= addDays(today, -20)).map(r => r.record_date).sort().reverse();
-  const [d, setD] = useState(days[0]);
-  if (!days.length) return <div className="card"><h2>🍽 日ごとの食事の評価</h2><div className="small muted">直近3週間の記録がありません。</div></div>;
-  const cur = days.includes(d) ? d : days[0];
-  const rec = toRecord(rows.find(r => r.record_date === cur));
-  const plan = bodyPlan(athlete, phys, settings, pos(rec.weight));
-  const target = plan.kcal || kcalTarget(athlete, settings);
-  const from7 = addDays(cur, -6);
-  const k7 = rows.filter(r => r.saved && r.record_date >= from7 && r.record_date <= cur).map(r => recKcal(toRecord(r))).filter(v => v > 0);
-  const avg7 = k7.length ? avg(k7) : null;
-  return <>
-    <div className="card">
-      <h2>🍽 日ごとの食事の評価<span className="aside">選手に表示されている内容</span></h2>
-      <div className="chips">{days.map(x => <button key={x} className={"chip" + (x === cur ? " on" : "")} style={x === cur ? { background: "var(--green)", color: "#fff" } : null} onClick={() => setD(x)}>{mdw(x)}</button>)}</div>
-      <div className="stats s4" style={{ marginTop: 10 }}>
-        <Stat label="体重" value={pos(rec.weight)} unit="kg" />
-        <Stat label="睡眠" value={pos(rec.sleep)} unit="h" sub={rec.bed && rec.wake ? `${rec.bed}→${rec.wake}` : ""} />
-        <Stat label="体調" value={FATIGUE[rec.fatigue]?.label} />
-        <Stat label="摂取" value={recKcal(rec)} unit="kcal" digits={0} sub={`${eatCount(rec)}食`} />
-      </div>
-      <MealScore meals={rec.meals} snacks={rec.snacks} kcalTarget={target} bw={plan.bw} goal={athlete.goal || "bulk"} plan={plan} />
-      {rec.memo && <div className="small" style={{ marginTop: 8 }}>💬 {rec.memo}</div>}
-    </div>
-    <AdviceCard rec={rec} meals={rec.meals} snacks={rec.snacks} plan={plan} settings={settings} avg7={avg7} />
-  </>;
 }
 
 function CommentBox({ athlete, reload }) {

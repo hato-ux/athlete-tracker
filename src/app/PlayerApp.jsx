@@ -13,6 +13,7 @@ import LifeScoreCard from "./LifeScore.jsx";
 import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
 import { ForecastCard, RiskCard, WeekCard, GainWarning } from "./Insights.jsx";
+import DayEval from "./DayEval.jsx";
 import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
@@ -171,6 +172,8 @@ function PlayerHome({ athlete, rows, settings, phys }) {
         </div>
         {goal === "bulk" && <div className="tiny muted" style={{ marginTop: 8 }}>増量の目安：体重が週 +{gain.min}〜{gain.max}kg。週+1kgを超えると脂肪がつきやすくなります。</div>}
       </div>
+
+      <DayEval athlete={athlete} rows={rows} phys={phys} settings={settings} player onEdit={d => go(`/p/${athlete.id}/rec/${d}`)} />
     </div>
   );
 }
