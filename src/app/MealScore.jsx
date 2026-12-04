@@ -1,10 +1,11 @@
-import { kcalColor } from "./ui.jsx";
+import { kcalColor, KCAL_RED } from "./ui.jsx";
 // 食事の点数と栄養のチャート（朝・昼・夜それぞれ＋1日の合計）
 import { NUTS, sumNut, dayTargets, mealTargets, ratio, scoreNut, notesFor, grade, GRADE_COLOR, kcalPenalty } from "./mealScore.js";
 
+const RED = "#d63a2f";
 // 8角形のレーダーチャート。値は目標に対する割合（点線＝目標、外側＝目標の1.5倍）
-function Radar({ t, T, size = 120, labels = true, color = "#2d5a2d" }) {
-  const pad = labels ? 40 : 4, R = size / 2 - pad, c = size / 2, MAX = 1.5, N = NUTS.length;
+function Radar({ t, T, size = 120, labels = true, color: col }) {
+  const color = col || "#2d5a2d", pad = labels ? 40 : 4, R = size / 2 - pad, c = size / 2, MAX = 1.5, N = NUTS.length;
   const ang = i => -Math.PI / 2 + (i * 2 * Math.PI) / N;
   const pt = (i, r) => [c + Math.cos(ang(i)) * r, c + Math.sin(ang(i)) * r];
   const poly = r => NUTS.map((_, i) => pt(i, r).join(",")).join(" ");
@@ -18,7 +19,8 @@ function Radar({ t, T, size = 120, labels = true, color = "#2d5a2d" }) {
       <polygon points={shape} fill={color} fillOpacity=".28" stroke={color} strokeWidth="2" strokeLinejoin="round" />
       {labels && NUTS.map((x, i) => {
         const [lx, ly] = pt(i, R + 15);
-        return <text key={x.k} x={lx} y={ly + 4} textAnchor="middle" fontSize="9" fontWeight="800" fill={vals[i] >= 0.95 ? "#1e7a45" : vals[i] >= 0.6 ? "#9a7a10" : "#c0392b"}>{x.label}</text>;
+        const red = x.k === "kcal" && color === RED;
+        return <text key={x.k} x={lx} y={ly + 4} textAnchor="middle" fontSize="9" fontWeight="800" fill={red ? RED : vals[i] >= 0.95 ? "#1e7a45" : vals[i] >= 0.6 ? "#9a7a10" : "#c0392b"}>{x.label}</text>;
       })}
     </svg>
   );
@@ -63,7 +65,7 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
   return (
     <div className="ms">
       <div className="ms-day">
-        <Radar t={day} T={T} size={180} />
+        <Radar t={day} T={T} size={180} color={day.kcal <= KCAL_RED ? RED : undefined} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="tiny muted" style={{ fontWeight: 800 }}>1日の合計（朝・昼・夜・補食）</div>
           <Badge s={dayScore} big />
@@ -81,13 +83,13 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
           return (
             <div key={x.k} className="ms-bar">
               <span>{x.label}</span>
-              <i><b style={{ width: `${Math.min(100, r * 100)}%`, background: r >= 0.95 ? "#1e9e5a" : r >= 0.6 ? "#d4a20f" : "#d63a2f" }} /></i>
-              <em>{fmt(x.k, day[x.k])}<small> / {tgtTxt(x.k, T)}{x.unit}</small></em>
+              <i><b style={{ width: `${Math.min(100, r * 100)}%`, background: x.k === "kcal" && day.kcal <= KCAL_RED ? RED : r >= 0.95 ? "#1e9e5a" : r >= 0.6 ? "#d4a20f" : "#d63a2f" }} /></i>
+              <em style={x.k === "kcal" && day.kcal <= KCAL_RED ? { color: RED } : null}>{fmt(x.k, day[x.k])}<small> / {tgtTxt(x.k, T)}{x.unit}</small></em>
             </div>
           );
         })}
       </div>
-      {dayNotes.length > 0 && <div className="small ms-note">● {dayNotes.slice(0, 3).join("　● ")}</div>}
+      {dayNotes.length > 0 && <div className="small ms-note">{dayNotes.slice(0, 3).map((n, i) => <span key={i} style={n.startsWith("カロリー") && day.kcal <= KCAL_RED ? { color: RED, fontWeight: 800 } : null}>{i ? "　" : ""}● {n}</span>)}</div>}
 
       <div className="ms-meals">
         {list.map(m => (
