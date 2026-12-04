@@ -264,19 +264,21 @@ export default function Chat({ id: playerId, coach, roster = [], initialRoom, on
   return <div className="page"><RoomList token={token} coach={coach} roster={roster} onOpen={r => { setOpen(r); onRoom?.(r.room); }} onLogout={logout} />{coach && <CoachTools token={token} me={id} roster={roster} />}</div>;
 }
 
-// 指導者ページの鍵：入口のパスワード（4桁）。確認はサーバーで行い、入ったらこの端末では入ったまま
+// 指導者ページの鍵：入口のパスワード（4桁）。確認はサーバーで行う。
+// 端末には残さないので、指導者ページを出てまた入るとき・アプリを開き直したときは毎回パスワードが必要
 const GATE = "__gate";
 export function CoachLock({ children }) {
-  const [state, setState] = useState(() => (chatToken(GATE) ? "check" : "need"));
+  const [state, setState] = useState("need");
   const [pin, setPin] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (state !== "check") return;
-    chatCall("me", { token: chatToken(GATE) }).then(r => setState(r.id === GATE ? "ok" : "need"))
-      .catch(e => { if (e.relogin || e.status === 401) { setChatToken(GATE, null); setState("need"); } else setState("ok"); }); // 電波が悪いときは入ったままにする
-  }, [state]);
+  useEffect(() => { setChatToken(GATE, null); }, []); // 以前の「入ったまま」の記録を消す
+  useEffect(() => { // アプリを5分以上閉じていたら、戻ったときにもう一度パスワード
+    let hid = 0;
+    const f = () => { if (document.visibilityState === "hidden") hid = Date.now(); else if (hid && Date.now() - hid > 5 * 60e3) { setState("need"); setPin(""); } };
+    document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f);
+  }, []);
   const go = async () => {
     setErr(""); setBusy(true);
-    try { const r = await chatCall("login", { id: GATE, pin }); setChatToken(GATE, r.token); setState("ok"); }
+    try { await chatCall("login", { id: GATE, pin }); setState("ok"); }
     catch (e) { setErr(e.message); setPin(""); }
     setBusy(false);
   };
@@ -285,7 +287,7 @@ export function CoachLock({ children }) {
     <div className="app">
       <Header sub="指導者" title="🔒 指導者ページ" onBack={() => { location.hash = "/"; }} />
       <div className="page">
-        {state === "check" ? <Spinner /> : (
+        {(
           <div className="card chat-gate">
             <h2>🔒 パスワードを入れてください</h2>
             <input className="input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="パスワード" value={pin} autoFocus
@@ -299,4 +301,4 @@ export function CoachLock({ children }) {
   );
 }
 
-export function lockCoach() { setChatToken(GATE, null); location.reload(); }
+export function lockCoach() { location.hash = "/"; }
