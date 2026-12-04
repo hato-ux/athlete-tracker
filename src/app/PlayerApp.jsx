@@ -1,6 +1,6 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { toast } from "./ui.jsx";
+import { toast, kcalColor } from "./ui.jsx";
 import { fetchAthleteRecords, fetchPhysical, pendingFor, onPending, flushQueue } from "./api.js";
 import { todayKey, addDays, mdw, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, streak, windowAvg, weeklyWeightChange, kcalTarget, FATIGUE, THROW_MAP, byDate, alertsFor, LV_COLOR } from "./model.js";
 import { Header, TabBar, Stat, Bar, Spinner } from "./ui.jsx";
@@ -106,7 +106,7 @@ function PlayerHome({ athlete, rows, settings, phys }) {
             <Stat label="食事" value={eatCount(t)} unit="回" digits={0} />
           </div>
           <div style={{ marginTop: 10 }}>
-            <div className="small" style={{ display: "flex", fontWeight: 800 }}><span>摂取カロリー</span><span className="num" style={{ marginLeft: "auto", fontSize: 16 }}>{recKcal(t).toLocaleString()} / {target.toLocaleString()}kcal</span></div>
+            <div className="small" style={{ display: "flex", fontWeight: 800 }}><span>摂取カロリー</span><span className="num" style={{ marginLeft: "auto", fontSize: 16 }}><span style={{ color: kcalColor(recKcal(t)) }}>{recKcal(t).toLocaleString()}</span> / {target.toLocaleString()}kcal</span></div>
             <Bar ratio={recKcal(t) / target} gold />
           </div>
           <MealScore meals={t.meals} snacks={t.snacks} kcalTarget={target} bw={plan.bw} goal={athlete.goal || "bulk"} plan={plan} />

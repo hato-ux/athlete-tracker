@@ -69,11 +69,15 @@ export function ToastHost() {
 }
 export const toast = m => toastSetter && toastSetter(m);
 
+// カロリーは4,000kcal以下を赤
+export const KCAL_RED = 4000;
+export const kcalColor = v => (v != null && v > 0 && v <= KCAL_RED ? "var(--red)" : undefined);
 export function Stat({ label, value, unit, digits = 1, sub, subClass }) {
+  const red = unit === "kcal" && typeof value === "number" && kcalColor(value);
   return (
     <div className="stat">
       <div className="l">{label}</div>
-      <div className={"v" + (typeof value === "string" ? " txt" : "")}>{value == null ? "--" : typeof value === "number" ? value.toFixed(digits) : value}{value != null && unit && <small>{unit}</small>}</div>
+      <div className={"v" + (typeof value === "string" ? " txt" : "")} style={red ? { color: red } : null}>{value == null ? "--" : typeof value === "number" ? value.toFixed(digits) : value}{value != null && unit && <small>{unit}</small>}</div>
       {sub && <div className={"d " + (subClass || "")}>{sub}</div>}
     </div>
   );

@@ -1,3 +1,4 @@
+import { kcalColor } from "./ui.jsx";
 // 食事の点数と栄養のチャート（朝・昼・夜それぞれ＋1日の合計）
 import { NUTS, sumNut, dayTargets, mealTargets, ratio, scoreNut, notesFor, grade, GRADE_COLOR, kcalPenalty } from "./mealScore.js";
 
@@ -66,7 +67,7 @@ export default function MealScore({ meals, snacks, kcalTarget, bw, goal, plan })
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="tiny muted" style={{ fontWeight: 800 }}>1日の合計（朝・昼・夜・補食）</div>
           <Badge s={dayScore} big />
-          <div className="small" style={{ marginTop: 4 }}><b className="num" style={{ fontSize: 16 }}>{Math.round(day.kcal).toLocaleString()}</b> / {kcalTarget.toLocaleString()}kcal</div>
+          <div className="small" style={{ marginTop: 4 }}><b className="num" style={{ fontSize: 16, color: kcalColor(day.kcal) }}>{Math.round(day.kcal).toLocaleString()}</b> / {kcalTarget.toLocaleString()}kcal</div>
           {pen > 0 && <div className="ms-pen">⚠ カロリー不足で <b>−{pen}点</b>{partial ? `（夕食前：${done}食分の目標${Math.round(kT).toLocaleString()}kcalで判定）` : `（目標の${Math.round(day.kcal / kT * 100)}%）`}</div>}
           <div className="pfc" title="エネルギーの内訳">
             <i style={{ width: pc[0] + "%", background: "#c0392b" }} /><i style={{ width: pc[1] + "%", background: "#d4a20f" }} /><i style={{ width: pc[2] + "%", background: "#2d5a2d" }} />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
 import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
-import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast } from "./ui.jsx";
+import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast, kcalColor } from "./ui.jsx";
 import { go, back, RegisterSheet } from "./App.jsx";
 import { ConditionCharts, MealHistory } from "./Charts.jsx";
 import PhysicalView from "./Physical.jsx";
@@ -234,7 +234,7 @@ function PlayerList({ roster, byAthlete, settings, phys }) {
               <span className="dot" style={{ background: t ? FATIGUE[t.fatigue]?.color : "#d8d4c8" }} />
               <span style={{ minWidth: 0 }}>
                 <span className="name">{a.name}</span> <span className="meta">{a.position || ""} {GOALS[a.goal]?.icon || ""}</span><br />
-                <span className="meta">{t ? `${pos(t.weight) ?? "--"}kg・睡眠${pos(t.sleep) ?? "--"}h・${eatCount(t)}食・${recKcal(t)}kcal` : "今日は未提出"}{w.diff != null ? `・週${w.diff >= 0 ? "+" : ""}${w.diff.toFixed(1)}kg` : ""}</span>
+                <span className="meta">{t ? <>{`${pos(t.weight) ?? "--"}kg・睡眠${pos(t.sleep) ?? "--"}h・${eatCount(t)}食・`}<span style={{ color: kcalColor(recKcal(t)), fontWeight: kcalColor(recKcal(t)) ? 800 : undefined }}>{recKcal(t).toLocaleString()}kcal</span></> : "今日は未提出"}{w.diff != null ? `・週${w.diff >= 0 ? "+" : ""}${w.diff.toFixed(1)}kg` : ""}</span>
               </span>
               <span className="end">
                 {top && <span className="tag" style={{ background: LV_COLOR[top.lv] + "1f", color: LV_COLOR[top.lv] }}>{top.text}</span>}

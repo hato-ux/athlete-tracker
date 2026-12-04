@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { todayKey, addDays, md, slash, toRecord, recKcal, eatCount, pos, kcalTarget, FATIGUE, THROW_MAP, PAIN_LEVELS, mdw, avg, daysBetween } from "./model.js";
-import { Chart, Legend, Seg, Stat } from "./ui.jsx";
+import { Chart, Legend, Seg, Stat, kcalColor } from "./ui.jsx";
 import { isProtein } from "./RecordForm.jsx";
 
 // 期間内の日付ごとの系列（記録のない日は null）
@@ -103,7 +103,7 @@ export function MealHistory({ athlete, rows, settings }) {
       <div key={r.record_date} className="card flat" style={{ padding: 12 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <b>{mdw(r.record_date)}</b><span className="small muted">{eatCount(rec)}回</span>
-          <span className="num" style={{ marginLeft: "auto", fontSize: 18, color: k >= target ? "#1e9e5a" : "var(--ink)" }}>{k.toLocaleString()}</span><span className="tiny muted">/ {target}kcal</span>
+          <span className="num" style={{ marginLeft: "auto", fontSize: 18, color: k >= target ? "#1e9e5a" : kcalColor(k) || "var(--ink)" }}>{k.toLocaleString()}</span><span className="tiny muted">/ {target}kcal</span>
         </div>
         {parts.filter(([, m]) => m && ((m.items || []).length || parseFloat(m.kcal) > 0)).map(([l, m], i) => (
           <div key={i} className="small" style={{ display: "flex", gap: 8, marginTop: 4 }}>

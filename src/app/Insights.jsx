@@ -1,3 +1,4 @@
+import { kcalColor } from "./ui.jsx";
 // ②体重の予測 ③体調の予兆 ④週の振り返り の表示
 import { weightForecast, riskFor, weeklyReview } from "./insights.js";
 import { todayKey, addDays, mdw } from "./model.js";
@@ -33,7 +34,7 @@ export function ForecastCard({ rows, coach, settings }) {
         {GOAL_DAYS.filter(([d]) => d > todayKey()).map(([d, l]) => <div key={d}><span>{l}には</span><b>{f.at(d).toFixed(1)}<small>kg</small></b></div>)}
       </div>
       <div className="ins-box">
-        3食そろった日の平均は <b>{f.kAvg.toLocaleString()}kcal</b>（{f.kN}日分）。<br />
+        3食そろった日の平均は <b style={{ color: kcalColor(f.kAvg) }}>{f.kAvg.toLocaleString()}kcal</b>（{f.kN}日分）。<br />
         {coach ? "この選手" : "あなた"}の体重が変わらない量は約 <b>{f.maint.toLocaleString()}kcal</b>。<br />
         月＋{f.gain}kgには、最低でも1日 <b>{f.tgt.toLocaleString()}kcal</b>
         {f.diff > 50 ? <>（今より <b style={{ color: "var(--red)" }}>あと{f.diff.toLocaleString()}kcal</b>：ご飯1杯≒250kcal・おにぎり1個≒180kcal）</> : <>（今の量で体重は増えるペース）</>}<br />
@@ -74,7 +75,7 @@ export function WeekCard({ athlete, rows, settings, coach }) {
       <div className="ins-row four">
         <div><span>記録</span><b>{w.days}<small>/7日</small></b></div>
         <div><span>睡眠</span><b>{w.sl != null ? w.sl.toFixed(1) : "—"}<small>h</small></b></div>
-        <div><span>食事</span><b>{w.k != null ? w.k.toLocaleString() : "—"}<small>kcal</small></b></div>
+        <div><span>食事</span><b style={{ color: kcalColor(w.k) }}>{w.k != null ? w.k.toLocaleString() : "—"}<small>kcal</small></b></div>
         <div><span>体重</span><b>{w.wTxt || "—"}</b></div>
       </div>
       {w.good.length > 0 && <div className="ins-list good"><b>👍 よかったこと</b><ul>{w.good.map(x => <li key={x}>{x}</li>)}</ul></div>}
@@ -117,7 +118,7 @@ export function TeamWeek({ roster, byAthlete, settings, go }) {
       <h2>🗓 {end === t ? "この7日で" : dow === 0 || dow === 1 ? "今週" : "先週"}要注意の5人<span className="aside">{mdw(addDays(end, -6))}〜{mdw(end)}</span></h2>
       {rows.map(({ a, w }) => (
         <button key={a.id} className="ins-person" onClick={() => go(`/c/a/${a.id}`)}>
-          <b>{a.name}<small>　記録{w.days}/7日・睡眠{w.sl != null ? w.sl.toFixed(1) : "—"}h・食事{w.k != null ? w.k.toLocaleString() : "—"}kcal</small></b>
+          <b>{a.name}<small>　記録{w.days}/7日・睡眠{w.sl != null ? w.sl.toFixed(1) : "—"}h・食事<span style={{ color: kcalColor(w.k) }}>{w.k != null ? w.k.toLocaleString() : "—"}kcal</span></small></b>
           <span>{w.fix.slice(0, 2).join("／") || "—"}</span>
           <span className="g">🎯 {w.goal}</span>
         </button>
