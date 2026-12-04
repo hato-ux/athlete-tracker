@@ -125,3 +125,40 @@ export function TeamWeek({ roster, byAthlete, settings, go }) {
     </div>
   );
 }
+
+// 月＋1kgに届かないペースの選手への強めの指導（選手のホーム、残り日数のすぐ下）
+export function GainWarning({ rows, plan, settings }) {
+  if (plan?.cut) return null; // 脂肪を落とす選手は対象外
+  const f = weightForecast(rows);
+  if (!f.ok || f.perMonth >= f.gain) return null;
+  const t = todayKey();
+  const [gd, gl] = GOAL_DAYS.find(([d]) => d > t) || GOAL_DAYS[GOAL_DAYS.length - 1];
+  const days = Math.max(1, Math.round((Date.parse(gd) - Date.parse(t)) / 864e5));
+  const willBe = f.at(gd), shouldBe = f.now + f.gain * days / 30, gap = shouldBe - willBe;
+  const add = Math.max(f.diff, 200), team = settings?.kcal?.bulk || 4500;
+  const down = f.perMonth < 0;
+  // 足りない量を、食べ物に置きかえる
+  const plans = [["毎食ご飯を大盛りにする（3食）", 360], ["補食におにぎり2個", 360], ["寝る前に牛乳コップ1杯＋バナナ", 220], ["夕食におかず1品（肉・魚・卵）", 200]];
+  const pick = []; let sum = 0;
+  for (const p of plans) { if (sum >= add) break; pick.push(p); sum += p[1]; }
+  return (
+    <div className={"gain-warn" + (down ? " down" : "")}>
+      <div className="gw-h">{down ? "🚨 体重が減っています" : "⚠️ このままでは月＋1kgに届きません"}</div>
+      <div className="gw-num">
+        <div><span>今のペース</span><b>{sgn(f.perMonth)}<small>kg/月</small></b></div>
+        <div><span>{gl}の予想</span><b>{willBe.toFixed(1)}<small>kg</small></b></div>
+        <div><span>月＋1kgなら</span><b>{shouldBe.toFixed(1)}<small>kg</small></b></div>
+      </div>
+      <div className="gw-msg">
+        {down
+          ? <>食べる量が、使っている量に全く追いついていません。このままでは筋肉も落ち、球速・打球も伸びません。<b>今日から1日{add.toLocaleString()}kcal以上</b>増やしてください。</>
+          : <>今の食べ方では{gl}に<b>{gap.toFixed(1)}kg足りません</b>。練習だけでは体は大きくなりません。<b>今日から1日あと{add.toLocaleString()}kcal</b>食べてください。</>}
+      </div>
+      <div className="gw-todo">
+        <b>今日からやること</b>
+        <ul>{pick.map(([p, k]) => <li key={p}>{p}（＋{k}kcal）</li>)}</ul>
+        <div className="small">チームの目安は1日{team.toLocaleString()}kcal。食べたものは全部記録しよう。<br />おうちの人にも「量を増やしてほしい」とお願いしよう。</div>
+      </div>
+    </div>
+  );
+}

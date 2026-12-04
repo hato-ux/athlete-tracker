@@ -11,7 +11,7 @@ import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
 import { bodyPlan } from "./advice.js";
 import FoodWords from "./FoodWords.jsx";
-import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek } from "./Insights.jsx";
+import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } from "./Insights.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -268,6 +268,7 @@ function AthleteDetail({ athlete, tab, settings, phys, roster, reload }) {
       {!rows ? <Spinner /> : (
         <div className="page">
           {tab === "eval" && (phys ? <>
+            <GainWarning rows={rows} plan={bodyPlan(athlete, phys, settings, null)} settings={settings} />
             <RiskCard athlete={athlete} rows={rows} settings={settings} coach />
             <LifeScoreCard athlete={athlete} rows={rows} phys={phys} settings={settings} />
             <ForecastCard rows={rows} settings={settings} coach />

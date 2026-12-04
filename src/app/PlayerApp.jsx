@@ -12,7 +12,7 @@ import NotifyCard from "./Notify.jsx";
 import LifeScoreCard from "./LifeScore.jsx";
 import MealScore from "./MealScore.jsx";
 import AdviceCard from "./AdviceCard.jsx";
-import { ForecastCard, RiskCard, WeekCard } from "./Insights.jsx";
+import { ForecastCard, RiskCard, WeekCard, GainWarning } from "./Insights.jsx";
 import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
@@ -95,6 +95,7 @@ function PlayerHome({ athlete, rows, settings, phys }) {
   return (
     <div className="page">
       <Countdown />
+      <GainWarning rows={rows} plan={plan} settings={settings} />
       {t ? (
         <div className="card" style={{ borderLeft: "6px solid var(--green2)" }}>
           <h2>✅ 今日の記録は提出済み<span className="aside">{mdw(today)}</span></h2>
