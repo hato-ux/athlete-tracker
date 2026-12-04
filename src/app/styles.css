@@ -77,7 +77,8 @@ button { cursor: pointer; }
 .tabbar button .i { font-size: 26px; line-height: 1; }
 .tabbar button[aria-current="page"] { color: var(--green); }
 .tabbar button[aria-current="page"] .i { transform: scale(1.1); }
-.tabbar .badge { background: var(--red); color: #fff; border-radius: 999px; font-size: 10px; padding: 0 5px; margin-left: 2px; }
+.tabbar .i { position: relative; display: inline-block; }
+.tabbar .badge { position: absolute; top: -6px; left: 70%; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: #e5393f; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 900; padding: 0 5px; box-shadow: 0 0 0 2px #fff; font-style: normal; }
 
 /* 数字タイル */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -364,3 +365,6 @@ table.t td.best { background: #e7f4e7; }
 .tabbar button > span:last-child{white-space:nowrap}
 .tabbar button.long > span:last-child{font-size:10.5px;letter-spacing:-.05em}
 .tabbar button[aria-current="page"]{background:linear-gradient(var(--green),var(--green)) top center/36px 3px no-repeat}
+.tabbar button{min-width:0}
+.tabbar button > span:last-child{display:block;max-width:100%;overflow:hidden}
+.tabbar button.long > span:last-child{font-size:9.5px;letter-spacing:-.08em}

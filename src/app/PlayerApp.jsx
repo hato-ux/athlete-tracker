@@ -16,6 +16,7 @@ import { ForecastCard, RiskCard, WeekCard, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
 import Chat from "./Chat.jsx";
 import Meeting from "./Meeting.jsx";
+import { useUnread } from "./badge.js";
 import { bodyPlan } from "./advice.js";
 
 export default function PlayerApp({ athlete, settings, route }) {
@@ -44,14 +45,15 @@ export default function PlayerApp({ athlete, settings, route }) {
     setRows(rs => [...(rs || []).filter(r => r.record_date !== row.record_date), row].sort((a, b) => (a.record_date < b.record_date ? -1 : 1)));
     up(`/p/${athlete.id}`);
   };
+  const unread = useUnread({ id: athlete.id });
   const tabs = [
     { id: "home", icon: "🏠", label: "ホーム" },
     { id: "rec", icon: "✏️", label: "記録" },
     { id: "past", icon: "📅", label: "履歴" },
     { id: "data", icon: "📈", label: "データ" },
     { id: "phys", icon: "💪", label: "フィジカル" },
-    { id: "meet", icon: "📝", label: "ミーティング" },
-    { id: "chat", icon: "💬", label: "連絡" },
+    { id: "meet", icon: "📝", label: "ミーティング", badge: unread.meet },
+    { id: "chat", icon: "💬", label: "連絡", badge: unread.chat },
   ];
   const g = gradeOf(athlete);
   return (

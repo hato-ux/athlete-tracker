@@ -15,6 +15,7 @@ import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } fro
 import DayEval from "./DayEval.jsx";
 import Chat, { lockCoach } from "./Chat.jsx";
 import Meeting from "./Meeting.jsx";
+import { useUnread } from "./badge.js";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -22,6 +23,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
   const sub = route[1] || "today";
   const [rows, setRows] = useState(null);
   const [phys, setPhys] = useState(null);
+  const unread = useUnread({ coach: true });
   const [updated, setUpdated] = useState(null);
   const load = useCallback(async () => {
     const r = await fetchRecordsSince(addDays(todayKey(), -WINDOW)).catch(() => null);
@@ -43,7 +45,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
     { id: "list", icon: "👥", label: "選手" },
     { id: "cmp", icon: "📊", label: "学年比較" },
     { id: "meet", icon: "📝", label: "ミーティング" },
-    { id: "chat", icon: "💬", label: "連絡" },
+    { id: "chat", icon: "💬", label: "連絡", badge: unread.chat },
     { id: "food", icon: "🍙", label: "食事の言葉" },
     { id: "set", icon: "⚙️", label: "設定" },
   ];
