@@ -174,7 +174,7 @@ function Top({ roster, settings }) {
           <b>⚾ 選手</b><span>自分の名前を選んで、今日の記録をつける</span>
         </button>
         <button className="choice" onClick={() => go("/m")}>
-          <b>📋 マネージャー</b><span>連絡・ミーティングを見る</span>
+          <b>📋 マネージャー・学生コーチ</b><span>連絡・ミーティングを見る</span>
         </button>
         <button className="choice" onClick={() => go("/c")}>
           <b>👔 指導者</b><span>提出状況・要注意の選手・学年比較・フィジカル</span>

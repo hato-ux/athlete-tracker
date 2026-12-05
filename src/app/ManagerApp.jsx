@@ -17,11 +17,11 @@ function Pick({ onPick }) {
   useEffect(() => { chatCall("managers").then(r => setList(r.managers)).catch(e => setErr(e.message)); }, []);
   return (
     <div className="app">
-      <Header sub="マネージャー" title="自分の名前を選ぶ" onBack={() => up("/")} />
+      <Header sub="マネージャー・学生コーチ" title="自分の名前を選ぶ" onBack={() => up("/")} />
       <div className="page">
         {err ? <div className="card small">{err}</div> : !list ? <Spinner /> : (
           <div className="card">
-            <div className="chips">{list.map(m => <button key={m.id} className="chip" style={{ fontSize: 16, padding: "9px 16px" }} onClick={() => onPick(m)}>{m.grade ? m.grade + "年 " : ""}{m.name}</button>)}</div>
+            <div className="chips">{list.map(m => <button key={m.id} className="chip" style={{ fontSize: 16, padding: "9px 16px" }} onClick={() => onPick(m)}>{m.grade ? m.grade + "年 " : ""}{m.name}{m.role === "staff" ? "（学生コーチ）" : ""}</button>)}</div>
             <div className="small muted" style={{ marginTop: 12, lineHeight: 1.7 }}>名前がないときは指導者に言ってください。</div>
           </div>
         )}
@@ -34,7 +34,7 @@ export default function ManagerApp({ route }) {
   const [me, setMe] = useState(getMgr);
   const tab = route[1] === "meet" ? "meet" : "chat";
   const unread = useUnread({ id: me?.id });
-  if (!me) return <Pick onPick={m => { setMgr({ id: m.id, name: m.name }); setMe({ id: m.id, name: m.name }); }} />;
+  if (!me) return <Pick onPick={m => { const v = { id: m.id, name: m.name, role: m.role }; setMgr(v); setMe(v); }} />;
   const change = () => { setChatToken(me.id, null); setMgr(null); setMe(null); };
   const sub = route.slice(2);
   const base = "/m/" + tab;
@@ -44,7 +44,7 @@ export default function ManagerApp({ route }) {
   ];
   return (
     <div className="app">
-      <Header sub="マネージャー" title={me.name} onBack={() => (sub[0] ? back(base) : up("/"))}
+      <Header sub={me.role === "staff" ? "学生コーチ" : "マネージャー"} title={me.name} onBack={() => (sub[0] ? back(base) : up("/"))}
         right={<button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={() => confirm("名前を選び直しますか？") && change()}>名前を変える</button>} />
       {tab === "meet"
         ? <Meeting key={me.id} id={me.id} base={base} sub={sub} />

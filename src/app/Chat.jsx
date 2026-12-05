@@ -156,7 +156,7 @@ function RoomList({ token, coach, roster, onOpen, onLogout }) {
       {coach && newDm && (
         <div className="chips" style={{ padding: "6px 12px 10px" }}>
           {roster.map(a => <button key={a.id} className="chip" onClick={() => onOpen({ room: "dm:" + a.id, name: a.name })}>{a.name}</button>)}
-          {mgrs.map(a => <button key={a.id} className="chip" onClick={() => onOpen({ room: "dm:" + a.id, name: a.name + "（マネージャー）" })}>📋 {a.name}</button>)}
+          {mgrs.map(a => <button key={a.id} className="chip" onClick={() => onOpen({ room: "dm:" + a.id, name: a.name + (a.role === "staff" ? "（学生コーチ）" : "（マネージャー）") })}>📋 {a.name}</button>)}
         </div>
       )}
       {dms.length ? dms.map(Row) : <div className="small muted" style={{ padding: "10px 14px" }}>{coach ? "まだ個別のやり取りはありません" : "指導者に個別で連絡できます"}</div>}
