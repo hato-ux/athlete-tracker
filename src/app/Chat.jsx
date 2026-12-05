@@ -133,7 +133,7 @@ function RoomList({ token, coach, roster, onOpen, onLogout }) {
   const [data, setData] = useState(null);
   const [newDm, setNewDm] = useState(false);
   const load = useCallback(() => chatCall("rooms", { token }).then(setData).catch(e => { if (e.relogin) onLogout(); }), [token]);
-  useEffect(() => { load(); const iv = setInterval(load, 15000); return () => clearInterval(iv); }, [load]);
+  useEffect(() => { load(); const iv = setInterval(() => document.visibilityState === "visible" && load(), 15000); const v = () => document.visibilityState === "visible" && load(); document.addEventListener("visibilitychange", v); return () => { clearInterval(iv); document.removeEventListener("visibilitychange", v); }; }, [load]);
   if (!data) return <Spinner />;
   const groups = data.rooms.filter(r => !r.room.startsWith("dm:")), dms = data.rooms.filter(r => r.room.startsWith("dm:")).sort((a, b) => (b.last?.id || 0) - (a.last?.id || 0));
   const Row = r => (
@@ -200,6 +200,7 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
     try {
       const r = await chatCall("messages", { token, room, after: full ? 0 : lastId.current });
       setMembers(r.members);
+      if (!full && !r.messages.length) return; // 新しいのがなければ何もしない
       setMsgs(prev => {
         const base = full || !prev ? [] : prev;
         const byId = new Map(base.map(m => [m.id, m]));
@@ -211,7 +212,14 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
       });
     } catch (e) { if (e.relogin) onLogout(); }
   }, [token, room]);
-  useEffect(() => { lastId.current = 0; load(true); const iv = setInterval(() => load(true), 6000); return () => clearInterval(iv); }, [load]);
+  useEffect(() => { // 4秒ごとに新しい分だけ、30秒ごとに全部（既読の数を更新）。画面を閉じている間は止める
+    lastId.current = 0; load(true);
+    let n = 0;
+    const iv = setInterval(() => { if (document.visibilityState !== "visible") return; n++; load(n % 8 === 0); }, 4000);
+    const v = () => document.visibilityState === "visible" && load(true);
+    document.addEventListener("visibilitychange", v);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", v); };
+  }, [load]);
   const send = async () => {
     const body = text.trim(); if (!body || busy) return;
     setBusy(true);

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
-import { fetchRecordsSince, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { fetchRecordsSince, fetchRecordsChanged, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
 import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
 import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast, kcalColor } from "./ui.jsx";
 import { go, back, swap, up, RegisterSheet } from "./App.jsx";
@@ -25,11 +25,21 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
   const [phys, setPhys] = useState(null);
   const unread = useUnread({ coach: true });
   const [updated, setUpdated] = useState(null);
-  const load = useCallback(async () => {
-    const r = await fetchRecordsSince(addDays(todayKey(), -WINDOW)).catch(() => null);
-    if (r) { setRows(r); setUpdated(new Date()); }
+  // 最初と「更新」ボタン・10分ごとは全部、それ以外（1分ごと・画面に戻ったとき）は変わった分だけ取る
+  const rowsRef = useRef(null), fullAt = useRef(0);
+  const load = useCallback(async (full = true) => {
+    const from = addDays(todayKey(), -WINDOW);
+    const doFull = full || !rowsRef.current || Date.now() - fullAt.current > 10 * 60e3;
+    const r = await (doFull ? fetchRecordsSince(from) : fetchRecordsChanged(from, rowsRef.current)).catch(() => null);
+    if (r) { if (doFull) fullAt.current = Date.now(); if (r !== rowsRef.current) { rowsRef.current = r; setRows(r); } setUpdated(new Date()); }
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    load(true);
+    const t = setInterval(() => document.visibilityState === "visible" && load(false), 60000);
+    const v = () => document.visibilityState === "visible" && load(false);
+    document.addEventListener("visibilitychange", v);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
+  }, [load]);
   useEffect(() => { if (!phys && (sub === "cmp" || sub === "a" || sub === "list")) fetchPhysical().then(setPhys); }, [sub, phys]);
   const byAthlete = useMemo(() => {
     const m = {}; (rows || []).forEach(r => (m[r.athlete_id] = m[r.athlete_id] || []).push(r)); return m;

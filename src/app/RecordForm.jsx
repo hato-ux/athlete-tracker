@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FOOD_DB } from "./foods.js";
 import { saveRecordRow, rowFromRecord } from "./api.js";
-import { todayKey, addDays, mdw, emptyRecord, toRecord, byDate, FATIGUE, THROW, BODY_PARTS, PAIN_LEVELS, pos, recKcal, eatCount, kcalTarget } from "./model.js";
+import { todayKey, addDays, mdw, emptyRecord, toRecord, toRecordCopy, byDate, FATIGUE, THROW, BODY_PARTS, PAIN_LEVELS, pos, recKcal, eatCount, kcalTarget } from "./model.js";
 import { Seg, Bar, toast, Sheet } from "./ui.jsx";
 import MealText, { buildMeal } from "./MealText.jsx";
 import MealScore from "./MealScore.jsx";
@@ -33,7 +33,7 @@ const hm = h => { const t = Math.round(h * 60); return `${Math.floor(t / 60)}時
 export default function RecordForm({ athlete, date, rows, settings, onSaved, onDate, phys }) {
   const today = todayKey();
   const m = byDate(rows);
-  const existing = m[date] ? toRecord(m[date]) : null;
+  const existing = m[date] ? toRecordCopy(m[date]) : null;
   const last = useMemo(() => [...rows].reverse().find(r => r.record_date < date && r.saved), [rows, date]);
   const lastRec = last ? toRecord(last) : null;
   const [rec, setRec] = useState(() => {

@@ -1,11 +1,16 @@
 // 計算・判定のロジック（画面から切り離してまとめる）
-import { rebuildMeal } from "./foodText.js";
+import { rebuildMeal, learnedVersion } from "./foodText.js";
 
 // ---------- 日付 ----------
 export const pad2 = n => String(n).padStart(2, "0");
 export const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 export const todayKey = () => ymd(new Date());
-export const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const AD = new Map(); // 日付の足し算は何度も同じ計算をするので覚えておく
+export const addDays = (key, n) => {
+  const k = key + "|" + n; let v = AD.get(k);
+  if (v === undefined) { const [y, m, d] = key.split("-").map(Number); v = ymd(new Date(y, m - 1, d + n)); if (AD.size > 20000) AD.clear(); AD.set(k, v); }
+  return v;
+};
 export const daysBetween = (a, b) => { const p = k => { const [y, m, d] = k.split("-").map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
 export const WD = ["日", "月", "火", "水", "木", "金", "土"];
 export const md = key => { const [, m, d] = key.split("-").map(Number); return `${m}/${d}`; };
@@ -71,8 +76,19 @@ export const emptyRecord = () => ({
 });
 
 // Supabaseの行 → 記録（個別の列を優先し、dataで補う）
+// 同じ行は何度も読み直すので結果を覚えておく（覚えた言葉が変わったら作り直す）。
+// 返す記録は共有なので書き換えないこと。書き換えるときは toRecordCopy を使う
+const TR = new WeakMap();
 export function toRecord(row) {
   if (!row) return null;
+  const c = TR.get(row);
+  if (c && c.v === learnedVersion) return c.rec;
+  const rec = buildRecord(row);
+  TR.set(row, { v: learnedVersion, rec });
+  return rec;
+}
+export const toRecordCopy = row => (row ? JSON.parse(JSON.stringify(toRecord(row))) : null);
+function buildRecord(row) {
   const base = row.data || {};
   const bm = row.meals || base.meals || {};
   return {

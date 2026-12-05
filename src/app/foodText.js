@@ -93,7 +93,9 @@ export const splitText = text => String(text || "").split(/[、,，\n\/／+＋]|
 
 // ---- 覚えた言葉（指導者が決めたもの・2人以上の選手が同じに直したもの） ----
 let LEARN = {};
+export let learnedVersion = 0; // 覚えた言葉が変わったら増える（記録の読み直しの目印）
 export function setLearned(rows) {
+  learnedVersion++;
   const L = {};
   for (const r of rows || []) {
     const w = norm(r.word); if (!w) continue;

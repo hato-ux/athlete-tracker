@@ -76,15 +76,55 @@ export async function fetchRecordsSince(fromDate) {
   const rows = await sbAll(`records?select=${LIGHT}&record_date=gte.${fromDate}&order=record_date.asc,id.asc`);
   return dedupe(rows);
 }
-export async function fetchAthleteRecords(athleteId) {
-  const key = "kgf2_recs_" + athleteId;
+// 変わった行だけ取ってくる：更新時刻が「手元のいちばん新しい更新」より少し前（端末の時計ずれ分）以降の行
+const SKEW = 2 * 864e5;
+const maxUpd = rows => rows.reduce((m, r) => (r.updated_at && r.updated_at > m ? r.updated_at : m), "");
+const sinceOf = rows => { const m = maxUpd(rows); return m ? new Date(Math.min(Date.parse(m), Date.now()) - SKEW).toISOString() : null; }; // 未来の時刻が混じっていても取りこぼさない
+
+// 選手の記録：手元に保存した分をすぐ出し、裏で「変わった分だけ」取りに行く（12時間ごとに全部取り直す）
+const RKEY = id => "kgf2_recs2_" + id;
+// 1台を何人かで使っても容量があふれないよう、手元に残すのは最近開いた3人分まで（記録の送信待ちなど大事な保存を邪魔しない）
+function keepCache(key, val) {
   try {
-    const rows = dedupe(await sbAll(`records?select=*&athlete_id=eq.${encodeURIComponent(athleteId)}&order=record_date.asc,id.asc`));
-    cacheSet(key, rows.slice(-120));
+    const ks = Object.keys(localStorage);
+    ks.filter(k => k.startsWith("kgf2_recs_")).forEach(k => localStorage.removeItem(k)); // 前の形式の残り
+    const mine = ks.filter(k => k.startsWith("kgf2_recs2_") && k !== key)
+      .map(k => [k, (() => { try { return JSON.parse(localStorage.getItem(k)).u || 0; } catch { return 0; } })()])
+      .sort((a, b) => b[1] - a[1]);
+    mine.slice(2).forEach(([k]) => localStorage.removeItem(k));
+    localStorage.setItem(key, JSON.stringify({ ...val, u: Date.now() }));
+  } catch { try { localStorage.removeItem(key); } catch {} }
+}
+export function cachedAthleteRecords(athleteId) {
+  const c = cacheGet(RKEY(athleteId), null);
+  return c && Array.isArray(c.rows) ? withPending(c.rows, athleteId) : null;
+}
+export async function fetchAthleteRecords(athleteId, { full = false } = {}) {
+  const key = RKEY(athleteId), base = `records?select=*&athlete_id=eq.${encodeURIComponent(athleteId)}`;
+  const c = cacheGet(key, null);
+  try {
+    let rows, t;
+    const since = c && c.rows?.length ? sinceOf(c.rows) : null;
+    if (!full && since && Date.now() - c.t < 12 * 3600e3) {
+      const diff = await sbAll(`${base}&updated_at=gt.${encodeURIComponent(since)}&order=record_date.asc,id.asc`);
+      rows = dedupe([...c.rows, ...diff]); t = c.t;
+    } else {
+      rows = dedupe(await sbAll(`${base}&order=record_date.asc,id.asc`)); t = Date.now();
+    }
+    rows.sort((a, b) => (a.record_date < b.record_date ? -1 : a.record_date > b.record_date ? 1 : 0));
+    keepCache(key, { t, rows: rows.slice(-150) });
     return withPending(rows, athleteId);
   } catch (e) {
-    return withPending(cacheGet(key, []), athleteId);
+    return withPending(c?.rows || [], athleteId);
   }
+}
+// 指導者：期間内で変わった行だけ
+export async function fetchRecordsChanged(fromDate, rows) {
+  const since = sinceOf(rows);
+  if (!since) return fetchRecordsSince(fromDate);
+  const diff = await sbAll(`records?select=${LIGHT}&record_date=gte.${fromDate}&updated_at=gt.${encodeURIComponent(since)}&order=record_date.asc,id.asc`);
+  if (!diff.length) return rows;
+  return dedupe([...rows, ...diff]).sort((a, b) => (a.record_date < b.record_date ? -1 : a.record_date > b.record_date ? 1 : 0));
 }
 // 同じ選手・同じ日の行が複数ある場合は、最後に保存したものを使う
 export function dedupe(rows) {
@@ -188,7 +228,10 @@ function withPending(rows, athleteId) {
 }
 
 // ---- フィジカル（体力測定・VALD・InBody） ----
-export async function fetchPhysical() {
+// フィジカル（InBody・測定）はあまり変わらないので、10分以内に取ったものはそのまま使う
+export const cachedPhysical = () => cacheGet("kgf2_phys", null);
+export async function fetchPhysical({ maxAge = 10 * 60e3 } = {}) {
+  try { const t = Number(localStorage.getItem("kgf2_phys_t") || 0); const c = cacheGet("kgf2_phys", null); if (c && Date.now() - t < maxAge) return c; } catch {}
   try {
     const [inbody, recs, meta, players] = await Promise.all([
       sbAll("phys_inbody?select=date,pid,data&order=date.asc,pid.asc"),
@@ -197,7 +240,7 @@ export async function fetchPhysical() {
       sb("phys_players?select=pid,name,grade,active"),
     ]);
     const out = { inbody, recs, meta, players };
-    cacheSet("kgf2_phys", out);
+    cacheSet("kgf2_phys", out); try { localStorage.setItem("kgf2_phys_t", String(Date.now())); } catch {}
     return out;
   } catch (e) {
     return cacheGet("kgf2_phys", { inbody: [], recs: [], meta: [], players: [] });

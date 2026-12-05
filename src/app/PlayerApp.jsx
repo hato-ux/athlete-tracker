@@ -1,7 +1,7 @@
 import Countdown from "./Countdown.jsx";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { toast, kcalColor } from "./ui.jsx";
-import { fetchAthleteRecords, fetchPhysical, pendingFor, onPending, flushQueue } from "./api.js";
+import { fetchAthleteRecords, cachedAthleteRecords, fetchPhysical, cachedPhysical, pendingFor, onPending, flushQueue } from "./api.js";
 import { todayKey, addDays, mdw, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, streak, windowAvg, weeklyWeightChange, kcalTarget, FATIGUE, THROW_MAP, byDate, alertsFor, LV_COLOR } from "./model.js";
 import { Header, TabBar, Stat, Bar, Spinner } from "./ui.jsx";
 import { go, swap, up, back, setMe } from "./App.jsx";
@@ -22,11 +22,12 @@ import { bodyPlan } from "./advice.js";
 export default function PlayerApp({ athlete, settings, route }) {
   const tab = route[2] || "home";
   const date = (route[2] === "rec" && route[3]) || todayKey();
-  const [rows, setRows] = useState(null);
-  const [phys, setPhys] = useState(null);
+  const [rows, setRows] = useState(() => cachedAthleteRecords(athlete.id)); // 前回の分をすぐ出す
+  const [phys, setPhys] = useState(() => cachedPhysical());
   const load = useCallback(() => fetchAthleteRecords(athlete.id).then(setRows), [athlete.id]);
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (!phys) fetchPhysical().then(setPhys); }, [phys]);
+  useEffect(() => { setRows(cachedAthleteRecords(athlete.id)); load(); }, [load]);
+  useEffect(() => { fetchPhysical().then(setPhys); }, []);
+  useEffect(() => { const f = () => document.visibilityState === "visible" && load(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, [load]);
   // まだ送れていない記録
   const [pend, setPend] = useState(() => pendingFor(athlete.id).length);
   useEffect(() => onPending(() => setPend(pendingFor(athlete.id).length)), [athlete.id]);
