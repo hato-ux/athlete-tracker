@@ -132,13 +132,15 @@ function CoachTools({ token, me, roster }) {
 function RoomList({ token, coach, roster, onOpen, onLogout }) {
   const [data, setData] = useState(null);
   const [newDm, setNewDm] = useState(false);
+  const [mgrs, setMgrs] = useState([]);
+  useEffect(() => { if (coach) chatCall("managers").then(r => setMgrs(r.managers)).catch(() => {}); }, [coach]);
   const load = useCallback(() => chatCall("rooms", { token }).then(setData).catch(e => { if (e.relogin) onLogout(); }), [token]);
   useEffect(() => { load(); const iv = setInterval(() => document.visibilityState === "visible" && load(), 15000); const v = () => document.visibilityState === "visible" && load(); document.addEventListener("visibilitychange", v); return () => { clearInterval(iv); document.removeEventListener("visibilitychange", v); }; }, [load]);
   if (!data) return <Spinner />;
   const groups = data.rooms.filter(r => !r.room.startsWith("dm:")), dms = data.rooms.filter(r => r.room.startsWith("dm:")).sort((a, b) => (b.last?.id || 0) - (a.last?.id || 0));
   const Row = r => (
     <button key={r.room} className="chat-room" onClick={() => onOpen(r)}>
-      <span className="chat-av">{r.room === "team" ? "⚾" : r.room.startsWith("dm:") ? (coach ? r.name.slice(0, 1) : "👤") : r.name.slice(0, 1)}</span>
+      <span className="chat-av">{r.room === "team" ? "⚾" : r.room === "mgr" ? "📋" : r.room.startsWith("dm:") ? (coach ? r.name.slice(0, 1) : "👤") : r.name.slice(0, 1)}</span>
       <span className="chat-rm">
         <b>{r.name}</b>
         <span>{r.last ? `${r.last.sender_name}：${r.last.image ? "📷 画像" : r.last.body}` : "まだメッセージはありません"}</span>
@@ -154,6 +156,7 @@ function RoomList({ token, coach, roster, onOpen, onLogout }) {
       {coach && newDm && (
         <div className="chips" style={{ padding: "6px 12px 10px" }}>
           {roster.map(a => <button key={a.id} className="chip" onClick={() => onOpen({ room: "dm:" + a.id, name: a.name })}>{a.name}</button>)}
+          {mgrs.map(a => <button key={a.id} className="chip" onClick={() => onOpen({ room: "dm:" + a.id, name: a.name + "（マネージャー）" })}>📋 {a.name}</button>)}
         </div>
       )}
       {dms.length ? dms.map(Row) : <div className="small muted" style={{ padding: "10px 14px" }}>{coach ? "まだ個別のやり取りはありません" : "指導者に個別で連絡できます"}</div>}
@@ -299,7 +302,7 @@ function Room({ token, room, name, me, coach, onBack, onLogout }) {
 }
 
 // 画面全体。id＝選手ID（指導者は 'coach'）
-const roomName = (room, coach, roster) => room === "team" ? "⚾ 全体" : /^g\d$/.test(room) ? room[1] + "年" : room.startsWith("dm:") ? (coach ? roster.find(a => a.id === room.slice(3))?.name || "個別" : "👤 指導者と個別") : room;
+const roomName = (room, coach, roster) => room === "team" ? "⚾ 全体" : room === "mgr" ? "📋 マネージャー" : /^g\d$/.test(room) ? room[1] + "年" : room.startsWith("dm:") ? (coach ? roster.find(a => a.id === room.slice(3))?.name || "個別" : "👤 指導者と個別") : room;
 
 // 画面全体。開いているトークはURL（base/ルーム）で持つので、端末の「戻る」でも一覧に戻れる
 export default function Chat({ id: playerId, coach, roster = [], initialRoom, base }) {

@@ -1,5 +1,6 @@
 import Countdown from "./Countdown.jsx";
 import { CoachLock } from "./Chat.jsx";
+import ManagerApp from "./ManagerApp.jsx";
 import { useEffect, useMemo, useState, useCallback, lazy, Suspense } from "react";
 import "./styles.css";
 import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted, fetchDayRows } from "./api.js";
@@ -81,6 +82,7 @@ export default function App() {
     view = athlete ? <PlayerApp athlete={athlete} settings={settings} route={route} onRosterChange={reload} />
       : loaded ? <NotFound /> : <Spinner />;
   } else if (a === "p") view = <PlayerSelect roster={roster} loaded={loaded} onAdded={reload} />;
+  else if (a === "m") view = <ManagerApp route={route} />;
   else if (a === "c") view = <CoachLock><Suspense fallback={<div className="page"><Spinner /></div>}><CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} /></Suspense></CoachLock>;
   else view = <Top roster={roster} settings={settings} />;
   return <>{view}<ToastHost /></>;
@@ -171,8 +173,11 @@ function Top({ roster, settings }) {
         <button className="choice" onClick={() => go("/p")}>
           <b>⚾ 選手</b><span>自分の名前を選んで、今日の記録をつける</span>
         </button>
+        <button className="choice" onClick={() => go("/m")}>
+          <b>📋 マネージャー</b><span>連絡・ミーティングを見る</span>
+        </button>
         <button className="choice" onClick={() => go("/c")}>
-          <b>📋 指導者</b><span>提出状況・要注意の選手・学年比較・フィジカル</span>
+          <b>👔 指導者</b><span>提出状況・要注意の選手・学年比較・フィジカル</span>
         </button>
       </div>
     </div>
