@@ -188,6 +188,12 @@ function Top({ roster, settings }) {
         <a href="https://baseball-coarch.vercel.app/" target="_blank" rel="noopener noreferrer" className="choice" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }}>
           <b>📖 コーチプロ</b><span>BASEBALL COACH PRO — 指導マニュアル・解剖学・筋肉図鑑</span>
         </a>
+        <a href="https://hato-ux.github.io/kgf-physical/" target="_blank" rel="noopener noreferrer" className="choice" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }}>
+          <b>💪 フィジカル診断</b><span>体力測定・VALD・体組成の記録と課題診断</span>
+        </a>
+        <a href="https://hato-ux.github.io/kgf-stretch/" target="_blank" rel="noopener noreferrer" className="choice" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }}>
+          <b>🧘 4Dストレッチ</b><span>マシン利用スケジュール・月額精算</span>
+        </a>
       </div>
     </div>
   );
