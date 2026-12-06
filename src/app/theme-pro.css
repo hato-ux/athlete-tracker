@@ -1,0 +1,103 @@
+/* ---- グラフィック強化版（html に class="pro" がついているときだけ効く） ----
+   方針：ナイター球場のような深い緑×金。カードは浮かせ、数字は大きく、下のタブは浮いたバーに */
+html.pro {
+  --bg: #eef1ec;
+  --green: #12301a;
+  --green2: #1f5130;
+  --gold: #f3b52a;
+  --radius: 20px;
+  --shadow: 0 1px 1px rgba(14, 40, 22, .04), 0 8px 24px -6px rgba(14, 40, 22, .14);
+}
+html.pro body {
+  background:
+    radial-gradient(1200px 500px at 50% -200px, rgba(31, 81, 48, .10), transparent 70%),
+    var(--bg);
+}
+
+/* 見出し（上の帯）：球場の照明のような光とストライプ */
+html.pro .hdr {
+  background:
+    radial-gradient(420px 160px at 85% -40px, rgba(243, 181, 42, .28), transparent 70%),
+    radial-gradient(380px 200px at -10% 120%, rgba(60, 150, 90, .35), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 14px, transparent 14px 28px),
+    linear-gradient(160deg, #1a4426, #0d2414);
+  padding: 14px 18px 22px;
+  border-radius: 0 0 26px 26px;
+  box-shadow: 0 10px 30px -12px rgba(10, 30, 16, .55);
+}
+html.pro .hdr::after { left: 18px; right: 18px; bottom: 10px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), rgba(243, 181, 42, 0)); }
+html.pro .hdr h1 { font-size: 26px; letter-spacing: .02em; text-shadow: 0 2px 12px rgba(0, 0, 0, .25); }
+html.pro .hdr .sub { color: var(--gold); opacity: .9; }
+html.pro .hdr .back { background: rgba(255, 255, 255, .12); backdrop-filter: blur(6px); }
+html.pro .btn.gold { background: linear-gradient(180deg, #ffd25e, #f0a91d); box-shadow: 0 4px 14px -4px rgba(240, 169, 29, .7); }
+html.pro .btn { border-radius: 14px; }
+html.pro .btn:not(.ghost):not(.gold):not(:disabled) { background: linear-gradient(180deg, #24603a, #143820); box-shadow: 0 4px 14px -6px rgba(20, 56, 32, .8); }
+
+/* カード：角を丸く、ふわっと浮かせる */
+html.pro .page { padding-top: 16px; }
+html.pro .card { border-radius: 20px; padding: 18px; box-shadow: var(--shadow); border: 1px solid rgba(20, 50, 30, .05); }
+html.pro .card h2 { font-size: 16px; letter-spacing: .02em; }
+
+/* 残り日数：黒板のようなカードに金の数字 */
+html.pro .cd { gap: 10px; }
+html.pro .cd-i {
+  background: linear-gradient(150deg, #173d23, #0e2616);
+  border: 1px solid rgba(243, 181, 42, .25);
+  border-radius: 18px; padding: 12px 14px; position: relative; overflow: hidden;
+  box-shadow: 0 10px 24px -14px rgba(10, 30, 16, .9);
+}
+html.pro .cd-i::after { content: "⚾"; position: absolute; right: -8px; bottom: -14px; font-size: 54px; opacity: .08; }
+html.pro .cd-l { color: rgba(255, 255, 255, .65); font-size: 11px; letter-spacing: .04em; }
+html.pro .cd-n { color: #fff; }
+html.pro .cd-n b { font: 700 40px/1 "Barlow Condensed", sans-serif; color: var(--gold); letter-spacing: .01em; }
+
+/* 数字のタイル */
+html.pro .stat { background: linear-gradient(180deg, #f6f9f5, #eaf1e8); border-radius: 16px; padding: 12px 12px 10px; border: 1px solid rgba(20, 60, 30, .06); }
+html.pro .stat .v { font-size: 34px; color: var(--green); }
+html.pro .stat .l { letter-spacing: .04em; }
+
+/* 切り替えボタン・チップ */
+html.pro .seg button { border-radius: 999px; border-color: transparent; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+html.pro .seg button[aria-pressed="true"] { background: linear-gradient(180deg, #24603a, #143820); box-shadow: 0 4px 12px -4px rgba(20, 56, 32, .7); }
+html.pro .chip { border-color: transparent; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+
+/* 下のタブ：画面から浮いたバー */
+html.pro .tabbar {
+  left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom));
+  border: 1px solid rgba(255, 255, 255, .6); border-radius: 24px;
+  background: rgba(255, 255, 255, .82); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  box-shadow: 0 12px 30px -10px rgba(10, 30, 16, .35);
+  padding-bottom: 0;
+}
+html.pro .tabbar button { padding: 9px 0 9px; border-radius: 18px; }
+html.pro .tabbar button[aria-current="page"] { background: linear-gradient(180deg, rgba(36, 96, 58, .12), rgba(36, 96, 58, .04)); color: var(--green); }
+html.pro .tabbar button[aria-current="page"] .i { transform: translateY(-1px) scale(1.12); filter: drop-shadow(0 3px 4px rgba(20, 56, 32, .25)); }
+html.pro .app { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
+
+/* トップ画面：ナイターの球場 */
+html.pro .top {
+  background:
+    radial-gradient(500px 260px at 80% 0%, rgba(255, 230, 160, .22), transparent 70%),
+    radial-gradient(500px 300px at 10% 100%, rgba(60, 150, 90, .35), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 16px, transparent 16px 32px),
+    linear-gradient(170deg, #1a4426, #0a1d10 70%);
+}
+html.pro .top h1 { font-size: 34px; text-shadow: 0 4px 20px rgba(0, 0, 0, .4); }
+html.pro .top .choice {
+  position: relative; border-radius: 22px; padding: 18px 50px 18px 20px;
+  background: linear-gradient(180deg, #ffffff, #f2f5f0);
+  box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .6);
+}
+html.pro .top .choice::after { content: "›"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 30px; color: var(--green2); font-weight: 400; }
+html.pro .top .choice b { font-size: 21px; }
+
+/* まだの人（トップ） */
+html.pro .yday { border-radius: 20px; backdrop-filter: blur(4px); }
+
+/* 連絡 */
+html.pro .chat-room-page { background: linear-gradient(180deg, #9db8dd, #86a4cf); }
+html.pro .chat-bubble { box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+html.pro .top .choice b { font-size: 19px; }
+html.pro .tabbar button > span:last-child { font-size: 11px; letter-spacing: -.03em; }
+html.pro .tabbar button.long > span:last-child { font-size: 9.5px; letter-spacing: -.08em; }
+html.pro .tabbar { left: 6px; right: 6px; }

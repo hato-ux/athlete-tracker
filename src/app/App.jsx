@@ -3,6 +3,9 @@ import { CoachLock } from "./Chat.jsx";
 import ManagerApp from "./ManagerApp.jsx";
 import { useEffect, useMemo, useState, useCallback, lazy, Suspense } from "react";
 import "./styles.css";
+import "./theme-pro.css";
+// 見た目の強化版（theme-pro.css）。元に戻すときはこの端末で kgf2_theme=classic
+try { if (localStorage.getItem("kgf2_theme") !== "classic") document.documentElement.classList.add("pro"); } catch { document.documentElement.classList.add("pro"); }
 import { fetchRoster, cachedRoster, fetchTeamSettings, flushQueue, pendingCount, saveAthlete, fetchFoodAlias, cachedAlias, fetchSubmitted, fetchDayRows } from "./api.js";
 import { setLearned } from "./foodText.js";
 setLearned(cachedAlias());
