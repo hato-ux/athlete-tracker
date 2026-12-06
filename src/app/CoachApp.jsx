@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { fetchRecordsSince, fetchRecordsChanged, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
-import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
+import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, PAIN_LEVELS, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
 import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast, kcalColor } from "./ui.jsx";
 import { go, back, swap, up, RegisterSheet } from "./App.jsx";
 import { ConditionCharts, MealHistory } from "./Charts.jsx";
@@ -174,6 +174,8 @@ function Today({ roster, byAthlete, settings, updated }) {
         ) : <div className="empty">要注意の選手はいません</div>}
         <details style={{ marginTop: 10 }}><summary className="small" style={{ fontWeight: 800, cursor: "pointer" }}>判定のしかた</summary><AlertRules /></details>
       </div>
+
+      <ConditionBoard day={day} done={done} byAthlete={byAthlete} />
 
       {done.some(x => x.rec.memo) && (
         <div className="card">
@@ -479,3 +481,49 @@ function PushStatus({ roster }) {
   );
 }
 
+
+// 選手が入れたコンディション（その日）：疲労・痛み・体力・睡眠・体重・投球・メモ
+function ConditionBoard({ day, done, byAthlete }) {
+  const [f, setF] = useState("all");
+  const prevW = a => { const rs = byAthlete[a.id] || []; for (let i = rs.length - 1; i >= 0; i--) { const r = rs[i]; if (r.record_date < day && r.saved && pos(r.weight)) return pos(r.weight); } return null; };
+  const rows = done.map(x => {
+    const r = x.rec, fat = FATIGUE[r.fatigue] || null, pain = r.pain || [], th = THROW_MAP[r.throwingStatus];
+    const w = pos(r.weight), pw = prevW(x.a), st = Number(r.stamina);
+    const painMax = pain.reduce((m, p) => Math.max(m, (p.level ?? 0) + 1), 0);
+    const score = painMax * 10 + (r.fatigue ?? 2) * 3 + (st && st < 40 ? 4 : 0) + (pos(r.sleep) && pos(r.sleep) < 6 ? 3 : 0);
+    return { ...x, fat, pain, th, w, dw: w && pw ? w - pw : null, st, score };
+  }).sort((p, q) => q.score - p.score);
+  const shown = f === "pain" ? rows.filter(x => x.pain.length) : f === "tired" ? rows.filter(x => (x.rec.fatigue ?? 0) >= 3 || (x.st && x.st < 40)) : rows;
+  const nPain = rows.filter(x => x.pain.length).length, nTired = rows.filter(x => (x.rec.fatigue ?? 0) >= 3 || (x.st && x.st < 40)).length;
+  return (
+    <div className="card">
+      <h2>🩺 選手のコンディション<span className="aside">{mdw(day)}・{rows.length}人</span></h2>
+      {!rows.length ? <div className="empty">まだ記録した選手はいません</div> : <>
+        <div className="chips" style={{ marginBottom: 10 }}>
+          {[["all", `全員 ${rows.length}`], ["pain", `🩹 痛みあり ${nPain}`], ["tired", `😓 疲れ ${nTired}`]].map(([k, l]) => (
+            <button key={k} className="chip" aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>
+          ))}
+        </div>
+        <div className="cond-list">
+          {shown.map(x => (
+            <button key={x.a.id} className="cond" onClick={() => go(`/c/a/${x.a.id}`)}>
+              <div className="cond-top">
+                <b>{x.a.name}</b><span className="tiny muted">{gradeOf(x.a)}年{x.a.position ? "・" + x.a.position : ""}</span>
+                {x.fat && <span className="cond-fat" style={{ background: x.fat.color }}>{x.fat.emoji} {x.fat.label}</span>}
+              </div>
+              <div className="cond-nums">
+                <span><i>体力</i>{x.st >= 0 && !isNaN(x.st) ? <b style={{ color: x.st < 40 ? "var(--red)" : x.st < 60 ? "#d4a20f" : "var(--green)" }}>{x.st}%</b> : "－"}</span>
+                <span><i>睡眠</i>{pos(x.rec.sleep) ? <b style={{ color: pos(x.rec.sleep) < 6 ? "var(--red)" : undefined }}>{pos(x.rec.sleep)}h</b> : "－"}</span>
+                <span><i>体重</i>{x.w ? <b>{x.w}<small>kg</small></b> : "－"}{x.dw != null && Math.abs(x.dw) >= 0.1 && <em style={{ color: x.dw < -0.7 ? "var(--red)" : "var(--mute)" }}>{x.dw > 0 ? "+" : ""}{x.dw.toFixed(1)}</em>}</span>
+                {x.th && <span><i>投球</i><b style={{ color: x.th.color, fontSize: 13 }}>{x.th.short}</b></span>}
+              </div>
+              {x.pain.length > 0 && <div className="cond-pain">{x.pain.map((p, i) => <span key={i} className="tag" style={{ background: (PAIN_LEVELS[p.level]?.color || "#999") + "22", color: PAIN_LEVELS[p.level]?.color }}>🩹 {p.label}・{PAIN_LEVELS[p.level]?.label}</span>)}</div>}
+              {x.rec.memo && <div className="cond-memo">💬 {x.rec.memo}</div>}
+            </button>
+          ))}
+        </div>
+        <div className="tiny muted" style={{ marginTop: 8 }}>痛み・疲れ・体力の少ない選手が上に来ます。押すとその選手の詳細が開きます。</div>
+      </>}
+    </div>
+  );
+}

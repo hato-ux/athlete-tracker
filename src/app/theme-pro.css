@@ -31,7 +31,7 @@ html.pro .hdr .sub { color: var(--gold); opacity: .9; }
 html.pro .hdr .back { background: rgba(255, 255, 255, .12); backdrop-filter: blur(6px); }
 html.pro .btn.gold { background: linear-gradient(180deg, #ffd25e, #f0a91d); box-shadow: 0 4px 14px -4px rgba(240, 169, 29, .7); }
 html.pro .btn { border-radius: 14px; }
-html.pro .btn:not(.ghost):not(.gold):not(:disabled) { background: linear-gradient(180deg, #24603a, #143820); box-shadow: 0 4px 14px -6px rgba(20, 56, 32, .8); }
+html.pro .btn:not(.ghost):not(.gold):not(.red):not(:disabled) { background: linear-gradient(180deg, #24603a, #143820); box-shadow: 0 4px 14px -6px rgba(20, 56, 32, .8); }
 
 /* カード：角を丸く、ふわっと浮かせる */
 html.pro .page { padding-top: 16px; }
@@ -101,3 +101,8 @@ html.pro .top .choice b { font-size: 19px; }
 html.pro .tabbar button > span:last-child { font-size: 11px; letter-spacing: -.03em; }
 html.pro .tabbar button.long > span:last-child { font-size: 9.5px; letter-spacing: -.08em; }
 html.pro .tabbar { left: 6px; right: 6px; }
+/* 暗い帯の上の切り替え（選手を選ぶ・選手の詳細）：白い文字が消えないように */
+html.pro .seg.dark button { background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .22); color: rgba(255, 255, 255, .9); box-shadow: none; }
+html.pro .seg.dark button[aria-pressed="true"] { background: linear-gradient(180deg, #ffd25e, #f0a91d); border-color: transparent; color: #12301a; box-shadow: 0 4px 12px -4px rgba(240, 169, 29, .7); }
+html.pro .chip[aria-pressed="true"] { background: linear-gradient(180deg, #24603a, #143820); color: #fff; }
+html.pro .cond { border-color: rgba(20, 50, 30, .07); box-shadow: 0 1px 3px rgba(0, 0, 0, .05); border-radius: 16px; }
