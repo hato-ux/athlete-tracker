@@ -182,6 +182,9 @@ function Top({ roster, settings }) {
         <button className="choice" onClick={() => go("/c")}>
           <b>👔 指導者</b><span>提出状況・要注意の選手・学年比較・フィジカル</span>
         </button>
+        <a href="https://hato-ux.github.io/mental/" target="_blank" rel="noopener noreferrer" className="choice" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }}>
+          <b>🔮 メンタルトレーニング</b><span>MIND FIELD — 自分のメンタルタイプを診断する</span>
+        </a>
       </div>
     </div>
   );
