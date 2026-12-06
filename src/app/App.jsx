@@ -185,6 +185,9 @@ function Top({ roster, settings }) {
         <a href="https://hato-ux.github.io/mental/" target="_blank" rel="noopener noreferrer" className="choice" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }}>
           <b>🔮 メンタルトレーニング</b><span>MIND FIELD — 自分のメンタルタイプを診断する</span>
         </a>
+        <a href="https://baseball-coarch.vercel.app/" target="_blank" rel="noopener noreferrer" className="choice" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12 }}>
+          <b>📖 コーチプロ</b><span>BASEBALL COACH PRO — 指導マニュアル・解剖学・筋肉図鑑</span>
+        </a>
       </div>
     </div>
   );
