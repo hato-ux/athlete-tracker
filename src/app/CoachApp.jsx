@@ -63,7 +63,7 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
     <>
       <div className="app wide">
         <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", meet: "ミーティング", set: "設定" }[sub]} onBack={() => sub === "today" ? up("/") : (sub === "chat" || sub === "meet") && route[2] ? back("/c/" + sub) : swap("/c/today")}
-          right={<span style={{ display: "flex", gap: 6 }}><button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button><button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={lockCoach}>🔒</button></span>} />
+          right={<span style={{ display: "flex", gap: 6, alignItems: "center" }}><a href="https://hato-ux.github.io/mental/" target="_blank" rel="noopener noreferrer" style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1,padding:"5px 8px",background:"rgba(255,255,255,0.15)",border:"1px solid rgba(255,255,255,0.3)",borderRadius:9,textDecoration:"none",lineHeight:1}}><span style={{fontSize:"1.1rem"}}>🔮</span><span style={{fontSize:"0.46rem",color:"#fff",letterSpacing:"0.5px",fontWeight:600,whiteSpace:"nowrap"}}>メンタル</span></a><button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button><button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={lockCoach}>🔒</button></span>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
