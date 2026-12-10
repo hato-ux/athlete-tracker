@@ -127,12 +127,12 @@ function MissPanel({ title, okText, people, total, foot, onPick }) {
 
 function Top({ roster, settings }) {
   const today = todayKey(), yday = addDays(today, -1);
-  const [subIds, setSubIds] = useState(null);
+  const [ydayRows, setYdayRows] = useState(null);
   const [todayRows, setTodayRows] = useState(null);
   const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const [hour, setHour] = useState(nowMin);
   useEffect(() => {
-    const f = () => { setHour(nowMin()); fetchSubmitted(yday).then(setSubIds); fetchDayRows(today).then(setTodayRows); };
+    const f = () => { setHour(nowMin()); fetchDayRows(yday).then(setYdayRows); fetchDayRows(today).then(setTodayRows); };
     f();
     const vis = () => document.visibilityState === "visible" && f();
     document.addEventListener("visibilitychange", vis);
@@ -140,21 +140,22 @@ function Top({ roster, settings }) {
     return () => { document.removeEventListener("visibilitychange", vis); clearInterval(iv); };
   }, [yday, today]);
   const targets = roster.filter(a => [1, 2].includes(gradeOf(a))).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"));
-  // 昨日
-  const ydayMiss = subIds ? targets.filter(a => !subIds.includes(a.id)).map(a => ({ a })) : null;
   // 今日：8時からは朝の分（体調・体重・睡眠・朝食）、21時からは1日分（＋昼食・夕食）
   const hm = (t, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t ?? d); return m ? +m[1] * 60 + +m[2] : null; };
   const tDay = hm(settings?.remindDay, "21:00") ?? 21 * 60, tMorn = hm(settings?.remindMorning, "08:00") ?? 8 * 60;
   const mode = hour >= tDay ? "day" : hour >= tMorn ? "morning" : null;
-  const todayMiss = mode && todayRows ? targets.map(a => {
-    const r = todayRows.find(x => x.id === a.id);
+  // 足りないもの：その日の記録が無い／体重・睡眠・食事（朝だけ or 朝昼夕）が空
+  const missOf = (rows, full) => rows ? targets.map(a => {
+    const r = rows.find(x => x.id === a.id);
     if (!r) return { a, miss: ["未記録"] };
     const miss = [];
     if (!r.w) miss.push("体重");
     if (!r.s) miss.push("睡眠");
-    (mode === "day" ? ["morning", "lunch", "dinner"] : ["morning"]).forEach(k => { if (!r.m.includes(k)) miss.push(MEAL_JA[k]); });
+    (full ? ["morning", "lunch", "dinner"] : ["morning"]).forEach(k => { if (!r.m.includes(k)) miss.push(MEAL_JA[k]); });
     return miss.length ? { a, miss } : null;
   }).filter(Boolean) : null;
+  const todayMiss = mode ? missOf(todayRows, mode === "day") : null;
+  const ydayMiss = missOf(ydayRows, true); // 昨日は1日分（体重・睡眠・朝昼夕）がそろっているか
   const open = d => a => { setMe(a.id); go(`/p/${a.id}/rec${d === today ? "" : "/" + d}`); };
   return (
     <div className="top">
@@ -163,15 +164,19 @@ function Top({ roster, settings }) {
         <div className="brand">KANTO GAKUEN BASEBALL</div>
         <h1>コンディション<br />管理</h1>
         <Countdown dark />
+        {mode !== "day" && ydayMiss && ydayMiss.length > 0 && (
+          <MissPanel total={targets.length} people={ydayMiss} onPick={open(yday)}
+            title={`${mdw(yday)}（昨日）の記録がそろっていない人`} okText="" foot="名前を押すと昨日の記録が開きます。足りない体重・睡眠・食事をあとから入れられます" />
+        )}
         {todayMiss && (
           <MissPanel total={targets.length} people={todayMiss} onPick={open(today)}
             title={mode === "day" ? "今日の記録がそろっていない人" : "今朝の記録がまだの人"}
             okText={mode === "day" ? "今日は全員そろいました" : "今朝は全員記録できました"}
             foot={mode === "day" ? "名前を押すと今日の記録が開きます。足りない食事・体重・睡眠を入れよう" : "朝のうちに 体調・体重・睡眠・朝食 を入れよう。名前を押すと今日の記録が開きます"} />
         )}
-        {ydayMiss && ydayMiss.length > 0 && (
+        {mode === "day" && ydayMiss && ydayMiss.length > 0 && (
           <MissPanel total={targets.length} people={ydayMiss} onPick={open(yday)}
-            title={`${mdw(yday)}（昨日）の記録がまだの人`} okText="" foot="名前を押すと、昨日の記録をそのまま入れられます" />
+            title={`${mdw(yday)}（昨日）の記録がそろっていない人`} okText="" foot="名前を押すと昨日の記録が開きます。足りない体重・睡眠・食事をあとから入れられます" />
         )}
         <button className="choice" onClick={() => go("/p")}>
           <b>⚾ 選手</b><span>自分の名前を選んで、今日の記録をつける</span>
