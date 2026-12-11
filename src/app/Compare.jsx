@@ -54,10 +54,13 @@ export default function Compare({ roster, rows, phys }) {
     });
     return m;
   }, [rows, from, today]);
+  // 身長：選手の登録（名簿）の身長。なければ最新のInBodyの身長
+  const heightOf = a => { const h = Number(a.height); if (h > 100 && h < 230) return h; const ib = (phys.inbody || []).filter(r => r.pid === resolve(a)).sort((x, y) => (x.date < y.date ? 1 : -1))[0]; const v = ib && Number(ib.data?.[0]); return v > 100 && v < 230 ? v : null; };
   const ga = (g, fn) => avg(g.list.map(a => per[a.id]).filter(Boolean).map(fn));
   const condGroups = groups.map(g => ({ ...g, n: g.list.length }));
   const condRows = [
     { label: "記録率", unit: "%", d: 0, better: "high", get: g => (g.list.length ? (100 * g.list.reduce((t, a) => t + (per[a.id]?.days || 0), 0)) / (g.list.length * period) : null) },
+    { label: "身長", unit: "cm", get: g => avg(g.list.map(heightOf).filter(Boolean)) },
     { label: "体重", unit: "kg", get: g => ga(g, p => avg(p.w)) },
     { label: "睡眠", unit: "時間", better: "high", get: g => ga(g, p => avg(p.s)) },
     { label: "体調", unit: "0〜4", better: "low", get: g => ga(g, p => avg(p.f)) },
