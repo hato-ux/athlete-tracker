@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { importScripts: ['push-sw.js'], globIgnores: ['**/assets/App-*.js'] }, // 旧アプリ（?legacy=1）は事前に落とさない
+      workbox: { importScripts: ['push-sw.js'], globPatterns: ['**/*.{js,css,html,woff2}'], globIgnores: ['**/assets/App-*.js'] }, // 旧アプリ（?legacy=1）は事前に落とさない
       manifest: {
         name: '野球コンディション管理',
         short_name: '選手管理',

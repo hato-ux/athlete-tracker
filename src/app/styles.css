@@ -382,3 +382,21 @@ table.t td.best { background: #e7f4e7; }
 .cond-nums em{font-style:normal;font-size:11px;font-weight:800}
 .cond-pain{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .cond-memo{font-size:12.5px;color:#444;margin-top:6px;background:var(--soft);border-radius:8px;padding:5px 8px}
+
+/* トップのスローガン「速姿砕心」：筆文字（Yuji Boku・この4文字だけの小さいフォント）に金のグラデーション */
+@font-face { font-family: "KGF Brush"; src: url("/fonts/sokushi.woff2") format("woff2"); font-display: swap; }
+.top h1.slogan {
+  font-family: "KGF Brush", "Yu Mincho", "Hiragino Mincho ProN", serif; font-weight: 400;
+  font-size: 50px; line-height: 1.1; letter-spacing: .06em; margin: 4px 0 24px -.3em; white-space: nowrap;
+  filter: drop-shadow(0 0 1px rgba(255, 236, 180, .5)) drop-shadow(0 4px 10px rgba(0, 0, 0, .55));
+}
+/* 1文字ずつ斜めに：左上の黒 → 右下のエンジ、ふちは金 */
+.top h1.slogan span {
+  display: inline-block;
+  background: linear-gradient(135deg, #000 0%, #0d0204 30%, #4a0a14 55%, #8c1a2b 78%, #a8243a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1.6px #f2c14e;
+  paint-order: stroke fill;
+}
+html.pro .top h1.slogan { font-size: 52px; text-shadow: none; }
+@media (max-width: 360px) { html.pro .top h1.slogan, .top h1.slogan { font-size: 42px; } }

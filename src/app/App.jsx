@@ -162,7 +162,7 @@ function Top({ roster, settings }) {
       <div style={{ maxWidth: 520, margin: "0 auto", width: "100%" }}>
         <img src="/logo.png" alt="KANTO" style={{ width: 170, height: "auto", display: "block", margin: "0 0 10px", filter: "drop-shadow(0 6px 16px rgba(0,0,0,.6))" }} />
         <div className="brand">KANTO GAKUEN BASEBALL</div>
-        <h1>コンディション<br />管理</h1>
+        <h1 className="slogan" aria-label="速姿砕心">{[..."「速姿砕心」"].map((c, i) => <span key={i} aria-hidden="true">{c}</span>)}</h1>
         <Countdown dark />
         {mode !== "day" && ydayMiss && ydayMiss.length > 0 && (
           <MissPanel total={targets.length} people={ydayMiss} onPick={open(yday)}
