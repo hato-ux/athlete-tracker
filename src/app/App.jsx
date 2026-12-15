@@ -85,7 +85,7 @@ export default function App() {
     view = athlete ? <PlayerApp athlete={athlete} settings={settings} route={route} onRosterChange={reload} />
       : loaded ? <NotFound /> : <Spinner />;
   } else if (a === "p") view = <PlayerSelect roster={roster} loaded={loaded} onAdded={reload} />;
-  else if (a === "m") view = <ManagerApp route={route} />;
+  else if (a === "m") view = <ManagerApp route={route} roster={roster} />;
   else if (a === "c") view = <CoachLock><Suspense fallback={<div className="page"><Spinner /></div>}><CoachApp roster={roster} settings={settings} route={route} reload={reload} setSettings={setSettings} /></Suspense></CoachLock>;
   else view = <Top roster={roster} settings={settings} />;
   return <>{view}<ToastHost /></>;

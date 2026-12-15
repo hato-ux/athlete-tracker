@@ -327,18 +327,20 @@ export default function Chat({ id: playerId, coach, roster = [], initialRoom, ba
 // 指導者ページの鍵：入口のパスワード（4桁）。確認はサーバーで行う。
 // 端末には残さないので、指導者ページを出てまた入るとき・アプリを開き直したときは毎回パスワードが必要
 const GATE = "__gate";
+let gateTok = null; // 指導者ページの鍵（メモリにだけ持つ。ウェイト体重の入力などに使う）
+export const gateToken = () => gateTok;
 export function CoachLock({ children }) {
   const [state, setState] = useState("need");
   const [pin, setPin] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   useEffect(() => { setChatToken(GATE, null); }, []); // 以前の「入ったまま」の記録を消す
   useEffect(() => { // アプリを5分以上閉じていたら、戻ったときにもう一度パスワード
     let hid = 0;
-    const f = () => { if (document.visibilityState === "hidden") hid = Date.now(); else if (hid && Date.now() - hid > 5 * 60e3) { setState("need"); setPin(""); } };
+    const f = () => { if (document.visibilityState === "hidden") hid = Date.now(); else if (hid && Date.now() - hid > 5 * 60e3) { gateTok = null; setState("need"); setPin(""); } };
     document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f);
   }, []);
   const go = async () => {
     setErr(""); setBusy(true);
-    try { await chatCall("login", { id: GATE, pin }); setState("ok"); }
+    try { const r = await chatCall("login", { id: GATE, pin }); gateTok = r.token; setState("ok"); }
     catch (e) { setErr(e.message); setPin(""); }
     setBusy(false);
   };
@@ -361,4 +363,4 @@ export function CoachLock({ children }) {
   );
 }
 
-export function lockCoach() { up("/"); }
+export function lockCoach() { gateTok = null; up("/"); }

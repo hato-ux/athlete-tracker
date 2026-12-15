@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { fetchRecordsSince, fetchRecordsChanged, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow } from "./api.js";
+import { fetchRecordsSince, fetchRecordsChanged, fetchPhysical, fetchAthleteRecords, saveTeamSettings, updateAthlete, deleteAthlete, fetchPushSubs, fetchPushLog, pushSendNow, chatToken } from "./api.js";
 import { todayKey, addDays, mdw, md, slash, gradeOf, GOALS, toRecord, recKcal, eatCount, pos, alertsFor, LV_ORDER, LV_COLOR, FATIGUE, THROW_MAP, PAIN_LEVELS, avg, mergeSettings, DEFAULT_SETTINGS, kcalTarget, streak, weeklyWeightChange } from "./model.js";
 import { Header, TabBar, Seg, Stat, Bar, Spinner, Sheet, toast, kcalColor } from "./ui.jsx";
 import { go, back, swap, up, RegisterSheet } from "./App.jsx";
@@ -13,9 +13,10 @@ import { bodyPlan } from "./advice.js";
 import FoodWords from "./FoodWords.jsx";
 import { ForecastCard, RiskCard, WeekCard, TeamRisk, TeamWeek, GainWarning } from "./Insights.jsx";
 import DayEval from "./DayEval.jsx";
-import Chat, { lockCoach } from "./Chat.jsx";
+import Chat, { lockCoach, gateToken, getCoachId } from "./Chat.jsx";
 import Meeting from "./Meeting.jsx";
 import { useUnread } from "./badge.js";
+import Weigh from "./Weigh.jsx";
 
 const WINDOW = 120; // 指導者画面で読む日数
 
@@ -62,13 +63,14 @@ export default function CoachApp({ roster, settings, route, reload, setSettings 
   return (
     <>
       <div className="app wide">
-        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", meet: "ミーティング", set: "設定" }[sub]} onBack={() => sub === "today" ? up("/") : (sub === "chat" || sub === "meet") && route[2] ? back("/c/" + sub) : swap("/c/today")}
+        <Header sub="指導者" title={{ today: "今日のチーム", list: "選手一覧", cmp: "学年比較", food: "食事の言葉", chat: "部員連絡", meet: "ミーティング", set: "設定", weigh: "ウェイト体重" }[sub]} onBack={() => sub === "today" ? up("/") : (sub === "chat" || sub === "meet") && route[2] ? back("/c/" + sub) : swap("/c/today")}
           right={<span style={{ display: "flex", gap: 6, alignItems: "center" }}><a href="https://hato-ux.github.io/mental/" target="_blank" rel="noopener noreferrer" style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1,padding:"5px 8px",background:"rgba(255,255,255,0.15)",border:"1px solid rgba(255,255,255,0.3)",borderRadius:9,textDecoration:"none",lineHeight:1}}><span style={{fontSize:"1.1rem"}}>🔮</span><span style={{fontSize:"0.46rem",color:"#fff",letterSpacing:"0.5px",fontWeight:600,whiteSpace:"nowrap"}}>メンタル</span></a><button className="btn sm gold" onClick={() => { load(); reload(); toast("最新にしました"); }}>🔄 更新</button><button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={lockCoach}>🔒</button></span>} />
         {!rows ? <Spinner /> :
           sub === "today" ? <Today roster={roster} byAthlete={byAthlete} settings={settings} updated={updated} /> :
           sub === "list" ? <PlayerList roster={roster} byAthlete={byAthlete} settings={settings} phys={phys} /> :
           sub === "meet" ? <Meeting coach base="/c/meet" sub={route.slice(2)} /> :
           sub === "chat" ? <><Chat id="coach" coach base="/c/chat" roster={[...roster].filter(a => gradeOf(a)).sort((x, y) => gradeOf(x) - gradeOf(y) || x.name.localeCompare(y.name, "ja"))} initialRoom={route[2]} /></> :
+          sub === "weigh" ? <Weigh roster={roster} tokens={[getCoachId() && chatToken(getCoachId()), gateToken()]} /> :
           sub === "food" ? <FoodWords roster={roster} /> :
           sub === "cmp" ? (phys ? <Compare roster={roster} rows={rows} phys={phys} settings={settings} /> : <Spinner />) :
           <Settings settings={settings} setSettings={setSettings} roster={roster} reload={reload} />}
@@ -121,7 +123,8 @@ function Today({ roster, byAthlete, settings, updated }) {
         {day !== todayKey() && <button className="chip" onClick={() => setDay(todayKey())}>今日へ</button>}
         {updated && <span className="tiny muted" style={{ marginLeft: "auto" }}>{updated.getHours()}:{String(updated.getMinutes()).padStart(2, "0")} 更新</span>}
       </div>
-      <div style={{ marginBottom: 10 }}><Seg value={g} onChange={setG} items={[["all", "全員"], [1, "1年"], [2, "2年"], [3, "3年"]]} /></div>
+      <div style={{ marginBottom: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}><Seg value={g} onChange={setG} items={[["all", "全員"], [1, "1年"], [2, "2年"], [3, "3年"]]} />
+        <button className="btn sm" style={{ marginLeft: "auto" }} onClick={() => go("/c/weigh")}>🏋️ ウェイトの日の体重</button></div>
 
       <div className="grid2 lg">
         <div className="card">

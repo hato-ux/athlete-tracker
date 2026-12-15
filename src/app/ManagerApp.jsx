@@ -4,6 +4,8 @@ import { chatCall, chatToken, setChatToken } from "./api.js";
 import { Header, TabBar, Spinner } from "./ui.jsx";
 import Chat from "./Chat.jsx";
 import Meeting from "./Meeting.jsx";
+import Weigh from "./Weigh.jsx";
+import { Gate } from "./Chat.jsx";
 import NotifyCard from "./Notify.jsx";
 import { useUnread } from "./badge.js";
 import { swap, up, back, go } from "./App.jsx";
@@ -30,9 +32,10 @@ function Pick({ onPick }) {
   );
 }
 
-export default function ManagerApp({ route }) {
+export default function ManagerApp({ route, roster = [] }) {
   const [me, setMe] = useState(getMgr);
-  const tab = route[1] === "meet" ? "meet" : "chat";
+  const tab = ["meet", "weigh"].includes(route[1]) ? route[1] : "chat";
+  const [, bump] = useState(0);
   const unread = useUnread({ id: me?.id });
   if (!me) return <Pick onPick={m => { const v = { id: m.id, name: m.name, role: m.role }; setMgr(v); setMe(v); }} />;
   const change = () => { setChatToken(me.id, null); setMgr(null); setMe(null); };
@@ -41,12 +44,15 @@ export default function ManagerApp({ route }) {
   const tabs = [
     { id: "chat", icon: "💬", label: "連絡", badge: unread.chat },
     { id: "meet", icon: "📝", label: "ミーティング", badge: unread.meet },
+    { id: "weigh", icon: "🏋️", label: "ウェイト体重" },
   ];
   return (
     <div className="app">
       <Header sub={me.role === "staff" ? "学生コーチ" : "マネージャー"} title={me.name} onBack={() => (sub[0] ? back(base) : up("/"))}
         right={<button className="btn sm ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)" }} onClick={() => confirm("名前を選び直しますか？") && change()}>名前を変える</button>} />
-      {tab === "meet"
+      {tab === "weigh"
+        ? (chatToken(me.id) ? <Weigh key={me.id} roster={roster} tokens={[chatToken(me.id)]} /> : <div className="page"><Gate id={me.id} title={me.name} onToken={() => bump(x => x + 1)} /></div>)
+        : tab === "meet"
         ? <Meeting key={me.id} id={me.id} base={base} sub={sub} />
         : <>
             <Chat key={me.id} id={me.id} initialRoom={sub[0]} base={base} />
