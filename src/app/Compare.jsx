@@ -31,6 +31,42 @@ function Table({ title, note, rows, groups }) {
   );
 }
 
+// 前回の測定回との比較（学年・全体の平均）
+function ChangeTable({ title, note, items, groups, prevLabel, curLabel }) {
+  const gs = groups.filter(g => g.n > 0 || g.pn > 0);
+  return (
+    <div className="card">
+      <h2>{title}</h2>
+      <div className="tiny muted" style={{ margin: "-4px 0 8px" }}>{prevLabel} → {curLabel}　{note}</div>
+      <div className="scroll-x">
+        <table className="t">
+          <thead><tr><th>項目</th>{gs.map(g => <th key={g.key} style={{ color: GC[g.key] }}>{g.label}<div className="tiny muted">{g.pn}→{g.n}人</div></th>)}</tr></thead>
+          <tbody>
+            {items.map(r => (
+              <tr key={r.label}>
+                <td><b>{r.label}</b>{r.unit && <span className="tiny muted"> {r.unit}</span>}</td>
+                {gs.map(g => {
+                  const a = r.get(g, "prev"), b = r.get(g, "cur");
+                  const dd = r.d ?? 1, fx = v => v.toFixed(dd);
+                  const d0 = a != null && b != null ? b - a : null, d = d0 == null ? null : Number(d0.toFixed(dd));
+                  const ok = d == null || d === 0 ? "" : (r.low ? d < 0 : d > 0) ? "up" : "dn";
+                  return (
+                    <td key={g.key} className="v" style={{ whiteSpace: "nowrap" }}>
+                      {b == null ? "--" : fx(b)}
+                      <div className={"tiny " + ok} style={{ fontWeight: 800 }}>{d == null ? (a == null ? "" : "前回 " + fx(a)) : (d === 0 ? "±0" : (ok === "up" ? "▲" : "▼") + (d > 0 ? "+" + fx(d) : "−" + fx(-d)))}</div>
+                      {d != null && <div className="tiny muted">前回 {fx(a)}</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function Compare({ roster, rows, phys }) {
   const [period, setPeriod] = useState(30);
   const [sec, setSec] = useState("cond");
@@ -108,6 +144,17 @@ export default function Compare({ roster, rows, phys }) {
   const vRows = VALD_ITEMS.map(it => ({ label: it.n, unit: it.u, d: it.d, better: "high", get: g => avg(g.list.map(a => nv(recOf("vald", sessV, a)?.[it.k]))) }));
   const vScoreRows = VALD_ITEMS.map(it => ({ label: it.n, unit: "点", better: "high", get: g => avg(g.list.map(a => valdScore(th[it.th], nv(recOf("vald", sessV, a)?.[it.k])))) }));
 
+  // 前回の測定回との比較
+  const sessesOf = app => [...new Set(phys.recs.filter(r => r.app === app).map(r => r.sess))].sort();
+  const prevOf = (app, cur) => { const l = sessesOf(app).filter(s => s < cur); return l[l.length - 1] || ""; };
+  const prevP = prevOf("phy", sessP), prevV = prevOf("vald", sessV);
+  const cgroups = (app, cur, prev) => groups.map(g => ({ ...g, n: g.list.filter(a => recOf(app, cur, a)).length, pn: g.list.filter(a => recOf(app, prev, a)).length }));
+  const pick = (app, cur, prev, k, val) => (g, w) => avg(g.list.map(a => val(recOf(app, w === "cur" ? cur : prev, a), k)));
+  const phyChg = PHY_ITEMS.filter(it => !it.fx).map(it => ({ label: it.n, unit: it.u, d: it.d, low: it.low, get: pick("phy", sessP, prevP, it.k, (d, k) => nv(d?.v?.[k])) }));
+  const phyChgS = [{ label: "合計点（打球速度を除く8種目）", unit: "点", d: 1, get: (g, w) => avg(g.list.map(a => { const d = recOf("phy", w === "cur" ? sessP : prevP, a); if (!d) return null; const s = PHY_ITEMS.filter(it => it.k !== "bs").map(it => phyScore(it, nv(d.v?.[it.k]))).filter(x => x != null); return s.length ? s.reduce((x, y) => x + y, 0) / s.length : null; })) },
+    ...PHY_ITEMS.map(it => ({ label: it.n, unit: "点", d: 1, get: pick("phy", sessP, prevP, it.k, (d, k) => phyScore(it, nv(d?.v?.[k]))) }))];
+  const vChg = VALD_ITEMS.map(it => ({ label: it.n, unit: it.u, d: it.d, get: pick("vald", sessV, prevV, it.k, (d, k) => nv(d?.[k])) }));
+
   return (
     <div className="page">
       <div style={{ marginBottom: 10 }}><Seg value={sec} onChange={setSec} items={[["cond", "コンディション"], ["ib", "InBody"], ["phy", "体力測定"], ["vald", "VALD"]]} /></div>
@@ -128,10 +175,16 @@ export default function Compare({ roster, rows, phys }) {
       {sec === "phy" && (sessP ? <>
         <Table title={`🏃 体力測定（${slash(sessP)}）・平均値`} note="20m走は小さいほど良い。開脚前屈は5段階（5＝胸）" rows={phyRows} groups={pGroups} />
         <Table title="🏃 体力測定・平均点（10点満点）" rows={phyScoreRows} groups={pGroups} />
+        {prevP ? <>
+          <ChangeTable title="📊 前回との比較・平均値" note="▲＝良くなった、▼＝悪くなった（20m走はタイムが縮むと▲）。その回に測った選手の平均。" prevLabel={slash(prevP)} curLabel={slash(sessP)} items={phyChg} groups={cgroups("phy", sessP, prevP)} />
+          <ChangeTable title="📊 前回との比較・平均点" note="その回に測った種目の得点の平均（10点満点）。" prevLabel={slash(prevP)} curLabel={slash(sessP)} items={phyChgS} groups={cgroups("phy", sessP, prevP)} />
+        </> : <div className="card"><div className="empty">前回の体力測定がないため、比較は2回目の測定から表示されます</div></div>}
       </> : <div className="card"><div className="empty">体力測定の記録がありません</div></div>)}
       {sec === "vald" && (sessV ? <>
         <Table title={`🦵 VALD（${slash(sessV)}）・平均値`} rows={vRows} groups={vGroups} />
         <Table title="🦵 VALD・平均点（10点満点）" rows={vScoreRows} groups={vGroups} />
+        {prevV ? <ChangeTable title="📊 前回との比較・平均値" note="▲＝増えた、▼＝減った。" prevLabel={slash(prevV)} curLabel={slash(sessV)} items={vChg} groups={cgroups("vald", sessV, prevV)} />
+          : <div className="card"><div className="empty">前回のVALD測定がないため、比較は2回目の測定から表示されます</div></div>}
       </> : <div className="card"><div className="empty">VALDの記録がありません</div></div>)}
     </div>
   );
